@@ -384,10 +384,6 @@ def recording_details(block: Block, existing: dict | None) -> dict | None:
                             + " ".join(failures[result.iloc[-1]["row_id"]])
                         )
                 st.session_state.assignments = result
-                st.session_state.open_recording_row = (
-                    block.path,
-                    result.iloc[-1]["row_id"],
-                )
                 st.session_state[new_revision_key] = (
                     st.session_state.get(new_revision_key, 0) + 1
                 )
@@ -867,7 +863,7 @@ def main() -> None:
         selected = recording_selection(blocks[path])
         block = show_catalog(blocks[path])
         existing_recordings(block, selected)
-        with st.expander("Subject-Site-Session (3S)", expanded=selected is None):
+        with st.expander("Subject-Site-Session (3S)", expanded=True):
             row = recording_details(block, selected)
         if row:
             with st.expander("Streams and Epocs (S&E)", expanded=True):

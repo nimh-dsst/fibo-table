@@ -60,6 +60,9 @@ Expand **Subject-Site-Session (3S)**, choose **New**, then enter:
   possible; review or edit them before saving.
 * **Session datetime precision**: defaults to seconds (full precision).
 
+The 3S section starts expanded and does not automatically collapse after a row
+is created. You can collapse it manually.
+
 Click **Create row**. Subject ID, site ID, and a session datetime are required.
 IDs are text, preserving values such as ``001`` and ``NA``.
 
@@ -99,7 +102,12 @@ are saved. In **Edit Existing**, the row selected by **Recording row** is
 highlighted in blue with bold text. **New** mode leaves all saved rows
 unhighlighted. A block without saved rows shows an empty-state message.
 
-After creation, the app opens the new row in **Edit Existing** for role assignment.
+After successful creation, the app stays in **New** and resets the form for
+another row. Subject, session datetime, and precision default to the block's
+latest saved row, with Site ID blank and no assignment group selected.
+The 3S section stays expanded. Choose a saved **Recording row** explicitly
+to edit it or assign streams and epocs. Failed creation retains the entered
+values so they can be corrected.
 Changing a field alone never creates or updates rows. Save before switching
 rows or modes. New rows are drafts until their experimental signal is assigned
 and their configuration passes the available checks.

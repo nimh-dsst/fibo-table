@@ -130,6 +130,9 @@ def test_create_assign_edit_and_switch_blocks(block):
     assert not app.exception
     assert len(app.session_state["assignments"]) == 1
     row_id = app.session_state["assignments"].iloc[0].row_id
+    assert widget(app.radio, "3S mode").value == "New"
+    assert widget(app.text_input, "Site ID").value == ""
+    widget(app.selectbox, "Recording row").select(row_id).run()
     widget(app.selectbox, "Experimental signal store").select("_465A").run()
     widget(app.selectbox, "Experimental signal channel").select(3).run()
     widget(app.button, "Save assignments").click().run()
@@ -282,6 +285,9 @@ def test_session_autofill_full_precision_and_manual_override(block, path):
         app.session_state["assignments"].iloc[0].session_datetime
         == "2026-06-16T13:12:52"
     )
+    widget(app.selectbox, "Recording row").select(
+        app.session_state["assignments"].iloc[0].row_id
+    ).run()
     widget(app.date_input, "Session date").set_value(date(2026, 6, 20))
     widget(app.time_input, "Session time").set_value(time(10, 25, 30))
     widget(app.button, "Update 3S").click().run()
@@ -305,6 +311,7 @@ def test_session_precision_applies_when_creating_and_updating_row(block):
     assert row.session_datetime == "2026-06-16T13:12:00"
     assert row.session_datetime_precision == "minute"
     assert widget(app.time_input, "Session time").value == time(13, 12)
+    widget(app.selectbox, "Recording row").select(row.row_id).run()
     widget(app.time_input, "Session time").set_value(time(13, 59, 59))
     widget(app.selectbox, "Session datetime precision").select("hour")
     widget(app.button, "Update 3S").click().run()
@@ -360,8 +367,15 @@ def test_new_and_edit_modes_create_multiple_sites_and_correct_only_selected_row(
     widget(app.selectbox, "Session datetime precision").select("minute")
     widget(app.button, "Create row").click().run()
     assert not app.exception
-    assert widget(app.radio, "3S mode").value == "Edit Existing"
+    assert widget(app.radio, "3S mode").value == "New"
+    assert widget(app.text_input, "Site ID").value == ""
+    assert widget(app.text_input, "Subject ID").value == "001"
+    assert widget(app.time_input, "Session time").value == time(13, 12)
+    assert widget(app.selectbox, "Session datetime precision").value == "minute"
+    assert widget(app.selectbox, "Recording row").value is None
+    assert widget(app.expander, "Subject-Site-Session (3S)").proto.expanded
     first_id = app.session_state["assignments"].iloc[0].row_id
+    widget(app.selectbox, "Recording row").select(first_id).run()
     widget(app.selectbox, "Experimental signal store").select("_465A").run()
     widget(app.selectbox, "Experimental signal channel").select(3).run()
     widget(app.button, "Save assignments").click().run()
@@ -383,7 +397,10 @@ def test_new_and_edit_modes_create_multiple_sites_and_correct_only_selected_row(
     assert saved.row_id.nunique() == 2
     pd.testing.assert_series_equal(saved.iloc[0], first)
     second_id = saved.iloc[1].row_id
-    assert widget(app.selectbox, "Recording row").value == second_id
+    assert widget(app.radio, "3S mode").value == "New"
+    assert widget(app.selectbox, "Recording row").value is None
+    assert widget(app.text_input, "Site ID").value == ""
+    widget(app.selectbox, "Recording row").select(second_id).run()
     assert widget(app.selectbox, "Experimental signal store").value is None
     widget(app.selectbox, "Experimental signal store").select("_405A").run()
     widget(app.button, "Save assignments").click().run()
@@ -415,6 +432,40 @@ def test_new_mode_rejects_duplicate_without_overwriting_existing_row(block, tabl
     assert any("duplicate recording rows" in error.value for error in app.error)
     assert widget(app.radio, "3S mode").value == "New"
     pd.testing.assert_frame_equal(app.session_state["assignments"], table)
+
+
+def test_repeated_creation_stays_new_and_resets_to_saved_defaults(block):
+    block = replace(block, path="Tank/Block-260616-131252", subject_id="001")
+    app = AppTest.from_file(APP)
+    app.session_state["blocks"] = {block.path: block}
+    app.run()
+    widget(app.text_input, "Subject ID").input("007")
+    widget(app.date_input, "Session date").set_value(date(2026, 8, 23))
+    widget(app.time_input, "Session time").set_value(time(17, 45, 59))
+    widget(app.selectbox, "Session datetime precision").select("month")
+    for number, site in enumerate(("left", "right", "third"), start=1):
+        widget(app.text_input, "Site ID").input(site)
+        widget(app.button, "Create row").click().run()
+        assert not app.exception
+        assert not app.error
+        assert widget(app.radio, "3S mode").value == "New"
+        assert widget(app.selectbox, "Recording row").value is None
+        assert widget(app.text_input, "Subject ID").value == "007"
+        assert widget(app.text_input, "Site ID").value == ""
+        assert widget(app.date_input, "Session date").value == date(2026, 8, 1)
+        assert widget(app.time_input, "Session time").value == time(0)
+        assert widget(app.selectbox, "Session datetime precision").value == "month"
+        assert widget(app.expander, "Subject-Site-Session (3S)").proto.expanded
+        assert len(app.session_state["assignments"]) == number
+        assert app.session_state["assignments"].row_id.nunique() == number
+        assert app.session_state["assignments"].iloc[-1].site_id == site
+    saved = app.session_state["assignments"].copy()
+    widget(app.text_input, "Subject ID").input("pending correction")
+    widget(app.button, "Create row").click().run()
+    assert app.error  # The reset Site ID is still required.
+    assert widget(app.radio, "3S mode").value == "New"
+    assert widget(app.text_input, "Subject ID").value == "pending correction"
+    pd.testing.assert_frame_equal(app.session_state["assignments"], saved)
 
 
 def test_edit_mode_rejects_collision_with_another_site(block, table):

@@ -88,8 +88,9 @@ directory suffix such as ``-260616-131252`` when available. All detected values
 remain editable; enter any missing values manually. See
 :ref:`session-datetime` for detection and precision options, and
 :doc:`user_guide` for the full assignment workflow.
-Use **New** again for another site in the same block. To correct a saved row,
-choose **Edit Existing** and select its **Recording row**.
+After **Create row**, the form remains in **New** and resets for another site
+in the same block. To correct a saved row or assign its roles, select its
+**Recording row** explicitly.
 
 Build this documentation
 ------------------------

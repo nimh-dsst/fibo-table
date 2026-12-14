@@ -268,6 +268,11 @@ def test_new_row_gets_selected_group_automatically(block, table, configured_row)
     assert new.experimental_signal_channel == 3
     assert new.subject_id == "new-subject" and new.site_id == "new-site"
     assert new.session_datetime == "2026-06-17T13:12:52"
+    assert widget(app.radio, "3S mode").value == "New"
+    assert widget(app.text_input, "Subject ID").value == "new-subject"
+    assert widget(app.text_input, "Site ID").value == ""
+    assert widget(app.selectbox, "Use assignment group").value is None
+    widget(app.selectbox, "Recording row").select(new.row_id).run()
     assert widget(app.selectbox, "Experimental signal channel").value == 3
 
 
@@ -287,6 +292,10 @@ def test_new_site_in_same_block_can_join_group_without_overwriting_sibling(
     pd.testing.assert_series_equal(saved.iloc[0], first)
     assert saved.iloc[1].assignment_group == "Shared rig"
     assert saved.iloc[1].experimental_signal_channel == 3
+    assert widget(app.radio, "3S mode").value == "New"
+    assert widget(app.text_input, "Site ID").value == ""
+    assert widget(app.selectbox, "Use assignment group").value is None
+    widget(app.selectbox, "Recording row").select(saved.iloc[1].row_id).run()
     assert widget(app.selectbox, "Recording row").value == saved.iloc[1].row_id
     widget(app.text_input, "Site ID").input("right-corrected")
     widget(app.button, "Update 3S").click().run()

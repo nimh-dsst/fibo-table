@@ -146,7 +146,8 @@ Table design rules:
 - Put a top-level **New** / **Edit Existing** mode control in Recording details.
   New creates a distinct row only on **Create row**; Edit Existing selects a
   saved row and changes it only on **Update recording details**, preserving its
-  ID, roles, and membership. After creating a row, open it in Edit Existing.
+  ID, roles, and membership. After creating a row, remain in New and reset the
+  form to its New defaults. Select a saved row explicitly to edit it.
   Keep form state separate by block, mode, and row. Default New to the block's
   latest saved subject/session/precision, leaving site blank; use detected
   defaults when no saved rows exist. Do not infer intent from field changes.

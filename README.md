@@ -45,6 +45,8 @@ the environment-variable override.
    Review the automatically filled **Session date** and **Session time**, and
    choose **Session datetime precision**. Click **Create row**. Enter any missing
    subject or session values manually; all detected values remain editable.
+   The form stays in **New** and resets for another entry. Select a saved
+   **Recording row** when ready to assign its roles.
 4. Expand **Streams and Epocs (S&E)** and check the subject, site, and session
    metrics. The session uses the saved datetime precision. Choose the experimental signal store.
    A store with one known channel uses it
@@ -66,7 +68,9 @@ the environment-variable override.
 Each row has exactly one experimental signal in a completed configuration.
 Multiple rows may share a block; each block/subject/site/session combination
 must be unique. **New** reuses the block's latest saved subject, session, and
-precision, with Site ID blank. Creating a row opens it in **Edit Existing**.
+precision, with Site ID blank. Creating a row keeps **New** selected and resets
+the form to those defaults, with no assignment group selected. Choose a saved
+**Recording row** explicitly to edit its 3S values or assign streams and epocs.
 Above 3S, **Existing recordings in Block-001** lists the selected block's saved
 subject/site/session combinations and datetime precision. The heading uses the
 block folder name, such as `Block-001`, rather than the full path.
