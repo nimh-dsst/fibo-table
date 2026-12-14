@@ -1,0 +1,30 @@
+[project]
+name = "fibo-table"
+version = "0.1.0"
+description = "A Streamlit table for assigning TDT stores to fiber photometry roles."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=2.2,<3",
+    "streamlit>=1.51,<2",
+    "tdt>=0.6,<1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.14,<1"]
+docs = [
+    "sphinx>=8,<10",
+]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

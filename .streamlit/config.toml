@@ -1,0 +1,4 @@
+[server]
+# Maximum size of each uploaded file, in MB, including files in a directory.
+# Both tank metadata uploads and assignment CSV restores inherit this setting.
+maxUploadSize = 20000

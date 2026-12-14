@@ -1,0 +1,363 @@
+Using the app
+=============
+
+Discover recording blocks
+-------------------------
+
+Use **Choose TDT tank or block directories** to select a directory. Uploading
+discovers blocks; it does not create assignment rows. Add further directories
+using the same uploader, then choose a block from **Recording block**.
+
+The compact upload summary shows each selected parent directory name once,
+including when it contains many blocks or files. Completed file listings are
+hidden; add-directory controls, active upload progress, and errors remain visible.
+
+Complete tank directories may include ``.Tdx``, ``.tev``, ``.tin``, ``.sev``,
+videos, or other files. The uploader accepts all extensions. Discovery reads only
+``StoresListing.txt`` and optional ``.tsq``, ``.Tbk``, and ``.tnt`` metadata;
+other uploaded contents are skipped.
+
+**Discovered stores** starts collapsed. Expand it to inspect each store's identifier, data type,
+available channels, sampling rate, and source gizmo. The app parses the
+``Object ID`` and ``Store ID`` records in each ``StoresListing.txt``. For example:
+
+.. code-block:: text
+
+   Object ID : Wave1 - Stream Data Storage
+    Store ID : Wav1
+      Format : Float-32
+       Scale : Unity
+        Rate : 24414.1 Hz
+
+Some Synapse versions omit channel counts or do not clearly identify every
+store's type. Unknown stores remain visible: select their data types and click
+**Confirm store types** before assigning them to roles. Scientific roles are
+always selected by the user; a name such as ``465A`` does not automatically
+become the experimental signal.
+
+If an uploaded block has a TSQ index, the app calls
+``tdt.read_block(headers=1)`` to supplement the listing with recorded source
+types, channel identifiers, and available epoc timestamps. A listed store absent
+from successfully read headers is shown in the catalog but excluded from role
+choices. A failed header read leaves the parsed listing available with a message.
+
+Create a recording row
+----------------------
+
+After choosing a **Recording block**, **Recording row** appears immediately
+below it when saved rows exist, above **Discovered stores**. Choosing a saved
+row opens it for editing. The row selector is hidden for blocks with no rows.
+Options start with a row number (``1:``, ``2:``, and so on), matching the
+**Row** column in the block's recordings table. Numbering starts at 1 for each
+block; the subject, site, and session remain visible beside the number.
+
+Expand **Subject-Site-Session (3S)**, choose **New**, then enter:
+
+* **Subject ID**: prefilled from the block's ``StoresListing.txt`` when available;
+  review or edit it before saving.
+* **Site ID**: the recording site identifier.
+* **Session date** and **Session time**: prefilled from the recording path when
+  possible; review or edit them before saving.
+* **Session datetime precision**: defaults to seconds (full precision).
+
+Click **Create row**. Subject ID, site ID, and a session datetime are required.
+IDs are text, preserving values such as ``001`` and ``NA``.
+
+Subject detection recognizes ``Subject``, ``Subject ID``, and ``Subject Name``
+key/value fields, ignoring differences in key capitalization, spaces, and
+underscores. Both ``:`` and ``=`` separators are accepted. Missing or empty
+subject metadata leaves the input blank. Conflicting values produce a message
+and require manual entry while the block's stores remain available. Saved subject
+IDs take precedence over the listing, including after CSV restore or reupload.
+
+If groups have been created, **Use assignment group** applies the selected
+group's saved roles automatically when the row is created. An incompatible group
+produces an error and leaves the row uncreated so its settings can be corrected.
+
+Each block can have multiple rows, such as separate recording sites for one
+subject and session. A block/subject/site/session datetime combination must be
+unique. Duplicate creation or an edit that would duplicate another row produces
+an error and preserves the saved table. Datetime comparisons use the saved value
+after precision truncation.
+
+Use the **New** / **Edit Existing** control inside 3S to choose the operation:
+
+* **New** creates a separate row only when **Create row** is clicked. For a block
+  with saved rows, it reuses the latest row's subject, session datetime, and
+  precision; Site ID starts blank. With no saved rows, subject and session values
+  use the detected defaults described above. Group selection is optional.
+* **Edit Existing** edits the **Recording row** chosen below **Recording block**.
+  The selector shows subject, site, and session. Click **Update 3S** to save corrections.
+  Its row ID, role assignments, and group membership are preserved, and other
+  rows are unchanged. Without saved rows, switch back to **New**.
+
+Above 3S, **Existing recordings in Block-001** lists every saved subject, site,
+session datetime, and datetime precision for the selected block, including
+draft rows. The heading uses only the block folder name (``Block-001`` in this
+example). This read-only table updates after a row is created or its details
+are saved. In **Edit Existing**, the row selected by **Recording row** is
+highlighted in blue with bold text. **New** mode leaves all saved rows
+unhighlighted. A block without saved rows shows an empty-state message.
+
+After creation, the app opens the new row in **Edit Existing** for role assignment.
+Changing a field alone never creates or updates rows. Save before switching
+rows or modes. New rows are drafts until their experimental signal is assigned
+and their configuration passes the available checks.
+
+.. _session-datetime:
+
+Automatic session datetime and precision
+-------------------------------------------
+
+Synapse directory names often end with ``-yymmdd-hhmmss``. For example,
+``Subject-260616-131252`` fills the session inputs with **2026-06-16 13:12:52**.
+The app checks the block name first, then its enclosing directories from nearest
+to farthest. Two-digit years are interpreted as 2000–2099. If the nearest suffix
+is invalid, or none exists, enter the date and time manually. A timestamp must
+appear at the end of a directory name, and calendar dates and times must be valid.
+
+Detection fills new recording rows. Saved session values take precedence over
+directory timestamps, so manual corrections survive reruns and CSV restores.
+The inputs remain editable, with no automatic timezone conversion.
+
+Choose **Session datetime precision** before clicking **Create row** or
+**Update 3S**. Precision is applied when those details are saved. Smaller
+units are cleared without rounding, for both detected and manually entered
+values:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Precision
+     - Saved value for ``-260616-131252``
+   * - Seconds (full precision; default)
+     - ``2026-06-16T13:12:52``
+   * - Minutes
+     - ``2026-06-16T13:12:00``
+   * - Hours
+     - ``2026-06-16T13:00:00``
+   * - Date only (day)
+     - ``2026-06-16T00:00:00``
+   * - Month
+     - ``2026-06-01T00:00:00``
+   * - Year
+     - ``2026-01-01T00:00:00``
+
+For day, month, and year precision, a manual date can be submitted with the time
+left empty; midnight is used. The precision is saved with the row and exported
+to CSV. Returning to a finer precision does not reconstruct previously cleared
+components; edit the datetime inputs if needed.
+
+Assign signals and epocs
+------------------------
+
+Expand **Streams and Epocs (S&E)** to edit assignments for the selected row.
+Its **Subject ID**, **Site ID**, and **Session** metrics identify that saved row.
+Session formatting follows its saved
+precision, such as ``2026-06`` for month precision. The metrics follow the
+selected recording row and update when recording details are saved. Changes
+still in the 3S form do not change the assignment target until
+**Update 3S** is clicked.
+
+Choose the **Experimental signal store**. When it has exactly one known channel,
+that channel (normally 1) is assigned automatically and the experimental channel
+selector is hidden. For multiple channels, choose **Experimental signal channel**.
+This role must
+refer to a demodulated experimental fiber photometry signal. A store and a
+channel are separate identifiers: each stream role records both.
+
+**Isosbestic signal store (optional)** follows the experimental selection.
+A store with exactly one known channel uses that channel automatically and hides
+its channel selector. Leave the store unassigned to omit the role.
+
+Expand **Raw signals** to assign the experimental raw signal, then
+**Modulating signals** to assign the experimental modulation signal. Both
+sections start collapsed. Their isosbestic selectors appear when an isosbestic
+signal store is selected above, including before saving. Clearing that store
+hides the isosbestic raw and modulation selectors while retaining their selections.
+Optional roles remain independent; existing raw or modulation assignments do not
+require a demodulated isosbestic signal.
+
+Channel selectors use discovered channel identifiers when available. If channel
+metadata is absent, enter the TDT channel number manually. Its availability
+remains a pending recording check. Channel numbers start at 1; Python array
+indices are a separate concern.
+
+.. _assignment-groups:
+
+Assignment groups
+-----------------
+
+Groups keep role assignments linked across recording rows. Each row can belong
+to one group. Group creation and reuse controls are within **Streams and Epocs (S&E)**.
+
+Create and apply a group
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Choose the signal and timebase settings under **Streams and Epocs (S&E)**, enter a nonempty
+**New group name**, and click **Add Group**. Names are unique without regard to
+case. This saves the current selections, including unsaved edits, as the group's
+template and links this recording automatically. No separate **Save assignments**
+step or source-row selection is required. Invalid settings or group names leave
+the saved table and groups unchanged. Creating a new group from an existing
+member moves only that recording into the new group.
+
+Expand **Apply groups to recordings** below the creation controls. Choose the
+group, select **Recording rows** or **Select all recording rows**, and click
+**Apply group to selected rows**. Each selected block is validated against
+the group's sources, channels, and timebase settings. Compatible rows join the
+group; incompatible rows keep their prior assignments and membership, with
+block-specific errors shown in the panel. Upload each target block's metadata
+before applying a group.
+
+Groups replace the full role configuration. Optional roles that are unassigned
+in the template are cleared on the destination rows. Recording identity,
+subject ID, site ID, session date/time, and datetime precision remain individual.
+
+For future rows, select **Use assignment group** in the 3S form.
+The selected group's roles are applied when **Create row** is submitted.
+
+Edit linked assignments
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Select any member recording, change its role selectors, and click **Save group
+assignments**. This updates the template and every linked row together.
+All members must pass the available metadata checks: if any block is missing or
+incompatible, the group and all saved rows retain their previous values. Resolve
+the listed errors or remove the affected rows from the group before retrying.
+Pending checks, such as binary waveform validation, remain pending as usual.
+
+Choose **Leave assignment group** before editing a single member independently.
+The panel's **Remove selected rows from group** removes links in bulk. Both
+actions retain the rows' saved role assignments. **Delete unused group** removes
+a template only after all members have left it.
+
+Save and restore groups
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The assignment CSV includes ``assignment_group`` alongside each row's role
+settings. Import reconstructs groups from their members. Rows with the same
+group name must have identical role settings. Importing a group whose assignments
+conflict with an existing group rejects the import without changing the table.
+Matching groups are merged, including differences in name capitalization.
+
+Old CSVs with no group column restore as independent rows. Groups without members
+are kept only in the current session; export a table with at least one member to
+retain a group in CSV. Subject/site and session values are never taken from a
+group's source row.
+
+Configure timebases
+-------------------
+
+Expand **Timebases** and choose **Epoc** or **Stream** under
+**Timebase reference type** to show that type's controls. No type is selected
+initially. Configure a reference and click **Add timebase** to append it to
+**Timebase references**. Repeat to add multiple epoc references, multiple stream
+references, or a mixture in the same recording row. The editor clears after each
+successful addition. Switching types retains an unfinished reference's inputs.
+Selecting a store alone does not add it to the list.
+
+Choose an **Added timebase reference** and click **Edit timebase** to load its
+settings. **Update timebase** replaces that reference after validation;
+**Cancel timebase edit** leaves the list unchanged. **Remove timebase** removes
+only the selected reference. Additions, updates, and removals remain drafts
+until **Save assignments**, **Save group assignments**, or **Add Group** saves
+the complete list with the other role settings. Each reference requires:
+
+* A user-entered **Timebase label**, such as ``video`` or ``behavior``.
+* A **Time-zero edge**: onset or offset.
+* A **Reference event number**: 1 for the first event, 2 for the second, and so on.
+
+The reference event defaults to 1. All reference labels must differ, ignoring
+case and surrounding whitespace. Each label has an independent reference time,
+even when references use the same source store. Invalid additions or updates
+show errors and leave the list unchanged. Earlier saved tables automatically
+show their existing epoc and stream timebases in this list.
+
+For an epoc, onset/offset refer to the selected epoc event's timestamps. If
+available header metadata has no finite offsets, the UI offers onset only.
+Known missing events or unusable timestamps cause a validation error.
+
+For a binary stream, onset means a low-to-high transition and offset means a
+high-to-low transition. Select a trimming mode:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 80
+
+   * - Mode
+     - Intended behavior of the saved configuration
+   * - Align only
+     - Retain all samples and shift time relative to the selected reference edge.
+   * - Keep all high intervals
+     - Retain every high interval and preserve gaps in elapsed time.
+
+Reference-event selection controls time zero independently of which high
+intervals are retained. The app saves these instructions; it does not load,
+validate, trim, or align waveform samples. Binary values and transitions remain
+pending checks.
+
+Summary, saving, and restoring
+------------------------------
+
+Click **Save assignments**, or **Save group assignments** for a linked row, to
+update the table. Invalid settings produce
+messages and leave the previously saved row intact. Changing a selector alone
+does not save the assignment. Save before switching blocks, rows, or modes.
+
+**Summary** provides five views of all saved recording rows:
+
+* **Status** (the default): Status, Subject, Site, and Session. **Draft** rows
+  are yellow; **Complete** rows are green.
+* **Signals**: the 3S values plus experimental and isosbestic demodulated sources.
+* **Raw signals**: the 3S values plus experimental and isosbestic raw sources.
+* **Modulating signals**: the 3S values plus experimental and isosbestic modulation sources.
+* **Timebases**: the 3S values plus each reference's label, type, store, channel
+  (streams only), event, edge, and trimming mode. Each reference gets a separate
+  row. Recordings without references remain visible with blank reference fields.
+
+Signal cells identify both the exact store and its TDT channel. Optional nulls
+remain blank in every view. Session values use the saved precision.
+A **Complete** status means the role settings pass available metadata checks;
+waveform checks may still be pending. A **Draft** row has configuration errors,
+missing required choices, or unavailable block metadata. Switching views does
+not save or discard assignment edits. Select a **Recording row** above to edit
+it in 3S or S&E.
+
+Use **Download assignments CSV** to preserve work across browser sessions and
+server restarts. Downloads always contain all schema columns regardless of the
+selected Summary view, including currently
+unassigned optional fields, plus status and verification notes.
+
+To continue later, expand **Restore saved assignments**, upload the CSV, and
+click **Import assignments**. Upload the matching tank directories to edit their
+roles. Imported rows are appended; multiple sites from one block are supported.
+If imported rows belong to the currently selected block, its last imported row
+opens in **Edit Existing**.
+Duplicate row IDs or block/subject/site/session combinations reject the whole
+import and preserve the current table. See :doc:`data_model` for details
+of the CSV format.
+
+Troubleshooting
+---------------
+
+File exceeds the upload size limit
+   Adjust ``server.maxUploadSize`` in ``.streamlit/config.toml`` or override it
+   when starting Streamlit. The limit applies to each uploaded file. See
+   :ref:`upload-size-limit` for configuration examples.
+
+No blocks discovered
+   Choose a tank or block directory containing ``StoresListing.txt``. The
+   supported listing format uses ``Store ID : name`` entries. Malformed listings
+   produce block-specific errors while other readable blocks remain available.
+
+No suitable source in a role selector
+   Inspect **Discovered stores**. Confirm unknown data types. Stream roles only
+   accept streams and the epoc timebase only accepts epocs. A source absent from
+   successfully read headers cannot be assigned.
+
+Pending verification notes
+   Listings do not always contain channel or event details, and the app does not
+   process waveform samples. These notes identify checks still needed against the
+   recording; they are also preserved in CSV exports.

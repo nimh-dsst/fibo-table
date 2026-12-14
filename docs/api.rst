@@ -1,0 +1,89 @@
+Python API reference
+====================
+
+The domain modules can be used independently of Streamlit. This reference is
+generated from the installed package by Sphinx autodoc. See
+:doc:`development` for a runnable end-to-end example.
+
+Store discovery
+---------------
+
+``Store`` and ``Block`` are immutable metadata records. A store's ``channels``
+contains TDT channel identifiers; epoc ``onsets`` and ``offsets`` contain
+block-relative seconds when available. A block's ``fingerprint`` identifies its
+uploaded metadata revision, while ``path`` identifies the shared source block.
+Multiple assignment rows can reference that block.
+Its optional ``subject_id`` supplies the editable default parsed from the listing.
+
+.. automodule:: fibo_table.stores
+   :members: Store, Block, is_discovery_file, parse_listing, parse_subject_id, discover_blocks, enrich_headers, upload_path
+   :undoc-members:
+
+Session datetimes
+-----------------
+
+Directory parsing returns a local, timezone-naive datetime or ``None`` when no
+valid suffix is available. Precision truncation preserves the supplied datetime's
+timezone and clears smaller components. See :ref:`session-datetime` for the
+supported precision levels and directory precedence.
+
+.. automodule:: fibo_table.session
+   :members: parse_synapse_datetime, truncate_datetime, format_session_datetime
+
+Assignment tables
+-----------------
+
+``create_row`` and ``update_assignments`` return new DataFrames, preserving the
+input table. ``validate`` returns ``(errors, pending_checks)``; an empty error
+list does not imply waveform validation. ``export_csv`` adds current status and
+notes, and ``read_csv`` restores the schema while preserving text identifiers.
+``ensure_unique_recordings`` rejects duplicate row IDs and repeated block/
+subject/site/session combinations. Rows at different sites can share a block.
+
+.. automodule:: fibo_table.assignments
+   :members: empty_table, create_row, update_assignments, validate, ensure_unique_recordings, export_csv, read_csv, assignment_values, group_definitions
+
+Summary views
+-------------
+
+``summary_frame`` projects the authoritative table into Status, Signals,
+Raw signals, Modulating signals, or Timebases. It preserves block paths and
+row IDs in the index and leaves the source table unchanged. Timebases keeps
+every reference, including multiple references of the same type.
+
+.. automodule:: fibo_table.summary
+   :members: summary_frame
+
+Linked assignment groups
+------------------------
+
+Groups map unique names to complete role-setting dictionaries.
+``create_assignment_group`` returns an updated table and group definitions.
+``apply_assignment_group`` returns a table and errors keyed by skipped row IDs,
+including separate failures for multiple sites in one block.
+``update_assignment_group`` returns a table, definitions, and errors;
+any member error preserves the entire previous group. Recording metadata is
+excluded from these role dictionaries.
+
+.. automodule:: fibo_table.groups
+   :members: create_assignment_group, apply_assignment_group, update_assignment_group, unlink_assignment_group, merge_grouped_assignments
+
+Timebase collections
+--------------------
+
+``timebase_references`` reads all references from a row, including legacy scalar
+settings. ``reference_assignments`` produces the full collection and its
+compatibility fields for ``update_assignments``. ``validate_references`` checks
+every source and setting against block metadata without loading waveform data.
+
+.. automodule:: fibo_table.timebases
+   :members: timebase_references, reference_assignments, encode_references, validate_references
+
+Schema
+------
+
+.. autodata:: fibo_table.assignments.SCHEMA
+   :no-value:
+
+   Mapping of assignment column names to pandas nullable dtype names. See
+   :doc:`data_model` for field meanings and CSV-only status columns.

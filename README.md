@@ -1,2 +1,228 @@
 # fibo-table
-A demo repo for quickly assigning TDT channels and Epocs to large batches of files
+
+A single-page Streamlit app for assigning TDT streams, channels, and epocs to
+fiber photometry roles. Assignments live in a pandas DataFrame, with one row per
+subject/site/session and support for multiple sites in the same recording block.
+
+## Run locally
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run:
+
+```sh
+uv sync
+uv run streamlit run app.py
+```
+
+Open the local URL printed by Streamlit, usually `http://localhost:8501`.
+The project uses Python 3.12 or newer; uv uses the version in `.python-version`.
+
+## Upload size limit
+
+Set `server.maxUploadSize` in [.streamlit/config.toml](.streamlit/config.toml).
+The value is in **MB per file**. This applies to each file in a directory upload
+and to assignment CSV restores.
+
+To override it for one run, for example to allow 1024 MB per file:
+
+```sh
+uv run streamlit run app.py --server.maxUploadSize 1024
+```
+
+Restart Streamlit after changing the setting. The
+[Sphinx setup guide](docs/getting_started.rst#upload-size-limit) also documents
+the environment-variable override.
+
+## Use the app
+
+1. Choose a TDT tank directory, or a block directory containing
+   `StoresListing.txt`. You can add multiple directories with the upload widget.
+   The upload summary shows each parent directory name once.
+2. Select a discovered recording block. **Recording row** appears directly below
+   it when saved rows exist. **Discovered stores** is collapsed by default;
+   expand it to inspect streams and epocs or confirm unknown store types.
+3. Expand **Subject-Site-Session (3S)** and choose **New**. Review **Subject ID**, prefilled
+   from `StoresListing.txt`, and enter **Site ID**.
+   Review the automatically filled **Session date** and **Session time**, and
+   choose **Session datetime precision**. Click **Create row**. Enter any missing
+   subject or session values manually; all detected values remain editable.
+4. Expand **Streams and Epocs (S&E)** and check the subject, site, and session
+   metrics. The session uses the saved datetime precision. Choose the experimental signal store.
+   A store with one known channel uses it
+   automatically; otherwise choose or enter the channel. **Isosbestic signal
+   store (optional)** follows and also uses its sole known channel automatically.
+   Expand **Raw signals**, **Modulating signals**, or **Timebases** for additional
+   roles. The raw and modulating sections show isosbestic selectors when an
+   isosbestic signal store is selected; hiding them retains their selections.
+   Click **Add timebase** for each configured timebase reference.
+5. Click **Save assignments**. Choose **New** in 3S to add another site in this
+   block, or select a **Recording row** above to edit an existing row. Save
+   metadata corrections with **Update 3S**. Switch blocks to work with another recording.
+6. Review **Summary**, then download the assignment table as CSV.
+   **Restore saved assignments** can import
+   that CSV into a later browser session; upload the matching directories again
+   to edit their roles. Importing overlapping rows is rejected without changing
+   the existing table.
+
+Each row has exactly one experimental signal in a completed configuration.
+Multiple rows may share a block; each block/subject/site/session combination
+must be unique. **New** reuses the block's latest saved subject, session, and
+precision, with Site ID blank. Creating a row opens it in **Edit Existing**.
+Above 3S, **Existing recordings in Block-001** lists the selected block's saved
+subject/site/session combinations and datetime precision. The heading uses the
+block folder name, such as `Block-001`, rather than the full path.
+In **Edit Existing**, the selected **Recording row** is highlighted in that table.
+The table's **Row** numbers match the prefixes in **Recording row**, starting
+at 1 within each block.
+Editing preserves its row ID, assignments, and group link. Field changes alone
+do not create rows. Newly created rows are drafts until their required assignments
+are saved. Changes to role selectors take effect in the table when you click
+**Save assignments**. Download the CSV to retain your work across browser
+sessions or server restarts.
+
+## Summary views
+
+**Summary** defaults to **Status**, showing Status, Subject, Site, and Session.
+Draft rows are yellow; complete rows are green. Switch to **Signals** for
+experimental and isosbestic sources, **Raw signals**, **Modulating signals**, or
+**Timebases**. Each view keeps the subject, site, and session; signal cells show
+both store and channel. Timebases shows every reference in a separate row,
+including blank fields for recordings without references. Session values use
+their saved precision. CSV downloads always contain the full assignment table.
+
+## Assignment groups
+
+Use linked assignment groups to reuse the same signal and timebase settings:
+
+1. Choose the signal and timebase settings under **Streams and Epocs (S&E)**.
+2. Enter a **New group name** there and click **Add Group**. This saves the current
+   selections as a group and links this recording. No separate save is needed.
+3. Expand **Apply groups to recordings**, select **Recording rows** (or **Select
+   all recording rows**), and click **Apply group to selected rows**. Incompatible
+   rows are reported and retain their current assignments.
+4. When creating another recording row, choose **Use assignment group** to
+   apply its assignments automatically.
+
+Edit any member's roles and click **Save group assignments** to update every
+member. The update is checked against all member blocks and saved only when all
+pass. Groups replace the complete role mapping, including clearing optional roles
+left unassigned in the group. Subject/site IDs, session datetimes and precision,
+block paths, and row IDs stay specific to each recording.
+
+Use **Leave assignment group** for independent editing, or remove selected rows'
+group links in bulk. Their saved assignments are retained. Group names and links
+are restored from exported CSVs; older CSVs import without groups. Groups with no
+member rows remain available in the current session but are absent from CSVs.
+
+## Session datetimes
+
+The app detects Synapse directory suffixes in the form `-yymmdd-hhmmss`:
+`-260616-131252` fills **2026-06-16 13:12:52**. It checks the block name first,
+then the nearest enclosing directory with a timestamp. Two-digit years map to
+2000–2099. Missing or invalid timestamps leave the fields available for manual
+entry. Saved values take precedence over detection, and both inputs stay editable.
+
+**Session datetime precision** defaults to **Seconds (full precision)**. Choose
+minutes, hours, day, month, or year to clear smaller units when creating or
+updating the recording details. For example, minutes stores `13:12:00`; day
+stores midnight; month/year also use the first day of the period. Values are
+truncated without rounding or timezone conversion. For day/month/year precision,
+a manual date can be saved without entering a time.
+
+The chosen precision is saved as `session_datetime_precision` in the table and
+CSV. CSVs from earlier versions are still accepted with full precision assumed.
+
+## Store discovery
+
+The parser supports the native key/value entries documented by TDT, for example:
+
+```text
+Object ID : Wave1 - Stream Data Storage
+ Store ID : Wav1
+   Format : Float-32
+    Scale : Unity
+     Rate : 24414.1 Hz
+```
+
+It preserves exact store names and groups each `StoresListing.txt` with its
+parent block. The listing's `Subject`, `Subject ID`, or `Subject Name` field
+prefills the block's subject ID, preserving text such as `001` and `NA`. Saved
+subject IDs take precedence. Missing or conflicting subject metadata leaves the
+default blank for manual entry; conflicts are reported without hiding stores.
+Store type is read from explicit metadata or a recognizable gizmo
+type. Ambiguous entries remain visible for the user to classify; scientific
+roles are always chosen by the user. Channel lists and counts are used when
+present. When channel metadata is absent, enter the channel number manually.
+
+The directory uploader accepts all file extensions, including `.Tdx`, `.tev`,
+and `.tin`, so complete tank folders can be selected. All selected files are
+uploaded; discovery reads only `StoresListing.txt` and optional `.tsq`, `.Tbk`,
+and `.tnt` metadata. Other uploaded file contents are skipped. When a TSQ index
+is available, `tdt.read_block(headers=1)` confirms recorded store types, channel
+identifiers, and available epoc timestamps. An unreadable block or index produces
+a message without hiding other valid blocks.
+The source recordings are never modified. Uploaded block paths are relative to
+the chosen directories, rather than absolute paths on the source computer.
+
+## Timebases and validation
+
+Under **Timebases**, choose **Epoc** or **Stream** using **Timebase reference
+type**. Only that type's controls appear. Switch types to configure both in a
+row. Configure a reference and click **Add timebase** to append it to the
+**Timebase references** list. Repeat to add multiple references of either type.
+Select an added reference to edit or remove it; **Update timebase** applies edits
+to the list. **Save assignments** (or **Save group assignments** / **Add Group**)
+saves the entire list. Unadded editor settings are not saved.
+Give every reference a distinct text label, such as `video` and `behavior`.
+Each has its own onset/offset choice and reference event number; event **1**
+(the first event) is the default. Groups and CSVs preserve every reference;
+older tables retain their existing epoc and stream timebases.
+
+For binary stream timebases, **Align only** retains all samples, while **Keep all
+high intervals** retains every high interval and preserves gaps in elapsed time.
+The chosen reference event controls time zero independently of trimming.
+
+This app records those settings; it does not transform waveforms. A
+**Complete** row in Summary has complete role settings, with known source metadata
+validated. Missing channel metadata, unverified epoc timestamps, and binary
+stream value/transition checks are explicitly reported as pending. The CSV
+includes both `assignment_status` and `verification_notes`, including draft rows.
+
+See [AGENTS.md](AGENTS.md) for the role definitions and development conventions.
+TDT's [data conversion guide](https://www.tdt.com/docs/sdk/offline-data-analysis/data-conversion/)
+documents the native store-listing format, and its
+[Python tools guide](https://www.tdt.com/docs/sdk/offline-data-analysis/offline-data-python/)
+describes block/header reading.
+
+## Documentation
+
+The [Sphinx documentation](docs/index.rst) covers
+[getting started](docs/getting_started.rst), the [app workflow](docs/user_guide.rst),
+the [data model](docs/data_model.rst), [development](docs/development.rst), and the
+[Python API](docs/api.rst).
+
+Build it locally with:
+
+```sh
+uv sync --group docs
+uv run --group docs sphinx-build -W --keep-going -b html docs docs/_build/html
+```
+
+Open `docs/_build/html/index.html` to read the built site. To check executable
+documentation examples, run:
+
+```sh
+uv run --group docs sphinx-build -W --keep-going -b doctest docs docs/_build/doctest
+```
+
+## Development
+
+```sh
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+```
+
+`app.py` is the entry point. `src/fibo_table/` separates discovery, DataFrame
+validation, and the Streamlit UI. Tests use synthetic listings and TDT index
+headers, plus Streamlit's application testing API; real experimental recordings
+are not required.

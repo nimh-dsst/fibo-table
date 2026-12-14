@@ -1,0 +1,112 @@
+Getting started
+===============
+
+Install and run
+---------------
+
+The project uses Python 3.12 or newer and
+`uv <https://docs.astral.sh/uv/getting-started/installation/>`_ for environments
+and dependency management. From the repository root, run:
+
+.. code-block:: console
+
+   uv sync
+   uv run streamlit run app.py
+
+Open the local URL printed by Streamlit, usually ``http://localhost:8501``.
+The ``.python-version`` file selects Python 3.12, and ``uv.lock`` records the
+resolved dependencies. The core packages are Streamlit, pandas, and ``tdt``.
+
+.. _upload-size-limit:
+
+Upload size limit
+-----------------
+
+Set the maximum upload size in ``.streamlit/config.toml``. For example, this
+configuration allows 200 MB per file:
+
+.. code-block:: toml
+
+   [server]
+   maxUploadSize = 200
+
+Change this value to the desired positive number of megabytes. The limit applies
+to each file in a directory upload and to assignment CSV restores. Both upload
+widgets inherit the setting.
+
+For a single run, override it from the command line:
+
+.. code-block:: console
+
+   uv run streamlit run app.py --server.maxUploadSize 1024
+
+Or set an environment variable, for example in a macOS/Linux shell:
+
+.. code-block:: console
+
+   STREAMLIT_SERVER_MAX_UPLOAD_SIZE=1024 uv run streamlit run app.py
+
+Command-line flags take precedence over environment variables, which take
+precedence over the configuration file. Run from the repository root so
+Streamlit finds the project's configuration, and restart Streamlit after
+changing the setting. See the
+`Streamlit configuration guide <https://docs.streamlit.io/develop/concepts/configuration/options>`_
+for more configuration options.
+
+Prepare a tank directory
+------------------------
+
+Choose a tank directory containing one or more recording blocks. Each block
+must have a ``StoresListing.txt`` file. A typical directory selection looks like:
+
+.. code-block:: text
+
+   MyTank/
+   ├── Block-001/
+   │   ├── StoresListing.txt
+   │   ├── MyTank_Block-001.tsq
+   │   └── MyTank_Block-001.Tbk
+   └── Block-002/
+       └── StoresListing.txt
+
+The listing is sufficient for initial discovery. Optional TDT index and settings
+files supply additional channel and epoc metadata. You can choose an individual
+block directory instead of its parent tank, or add several directories through
+the uploader.
+
+The browser accepts all file extensions and uploads the entire selected
+directory, including ``.Tdx``, ``.tev``, ``.tin``, and ``.sev`` files. Discovery
+reads only ``StoresListing.txt`` and optional ``.tsq``, ``.Tbk``, and ``.tnt``
+metadata. Other uploaded file contents are skipped. The app uses relative upload
+paths to identify blocks; selecting whole tanks preserves the tank name as well
+as the block name.
+
+In **Subject-Site-Session (3S)**, choose **New**. Before creating the first row for a
+block, review the subject ID prefilled from ``StoresListing.txt``
+and enter the site ID. Session date and time are prefilled from a Synapse
+directory suffix such as ``-260616-131252`` when available. All detected values
+remain editable; enter any missing values manually. See
+:ref:`session-datetime` for detection and precision options, and
+:doc:`user_guide` for the full assignment workflow.
+Use **New** again for another site in the same block. To correct a saved row,
+choose **Edit Existing** and select its **Recording row**.
+
+Build this documentation
+------------------------
+
+Documentation dependencies are in the separate ``docs`` dependency group:
+
+.. code-block:: console
+
+   uv sync --group docs
+   uv run --group docs sphinx-build -W --keep-going -b html docs docs/_build/html
+
+Open ``docs/_build/html/index.html`` in your browser. Alternatively, serve the
+built site locally:
+
+.. code-block:: console
+
+   uv run --group docs python -m http.server 8000 --bind 127.0.0.1 --directory docs/_build/html
+
+Then visit ``http://127.0.0.1:8000``. Build output is ignored by Git. See
+:doc:`development` for documentation conventions and executable examples.

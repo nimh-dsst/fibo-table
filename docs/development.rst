@@ -1,0 +1,211 @@
+Development and documentation
+=============================
+
+Project layout
+--------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Path
+     - Responsibility
+   * - ``app.py``
+     - Thin Streamlit entry point.
+   * - ``.streamlit/config.toml``
+     - Project settings, including the per-file upload size limit.
+   * - ``src/fibo_table/ui.py``
+     - The single-page UI, widget state, and assignment editing.
+   * - ``src/fibo_table/summary.py``
+     - Read-only Status, signal, raw, modulation, and timebase table views.
+   * - ``src/fibo_table/stores.py``
+     - Listing parsing, block discovery, and optional TDT header enrichment.
+   * - ``src/fibo_table/assignments.py``
+     - DataFrame schema, row updates, validation, and CSV I/O.
+   * - ``src/fibo_table/timebases.py``
+     - Multiple labeled references, scalar JSON persistence, legacy conversion,
+       and metadata validation for each reference.
+   * - ``src/fibo_table/groups.py``
+     - Linked role templates, compatibility-checked batch updates, and CSV merging.
+   * - ``src/fibo_table/group_ui.py``
+     - Group controls within Streams and Epocs (S&E); batch membership and role-widget refresh.
+   * - ``src/fibo_table/session.py``
+     - Synapse directory datetime parsing and session precision handling.
+   * - ``tests/``
+     - Synthetic parser/SDK fixtures and Streamlit interaction tests.
+   * - ``docs/``
+     - Sphinx configuration, guides, and generated API reference directives.
+
+Run checks
+----------
+
+From the repository root:
+
+.. code-block:: console
+
+   uv sync --group docs
+   uv run pytest
+   uv run ruff check .
+   uv run ruff format --check .
+   uv run --group docs sphinx-build -W --keep-going -b html docs docs/_build/html
+   uv run --group docs sphinx-build -W --keep-going -b doctest docs docs/_build/doctest
+
+The application tests use synthetic data and need no experimental recordings or
+acquisition hardware. For documentation-only changes, build the documentation
+and run the executable documentation examples; application tests are needed
+when application behavior changes.
+
+Maintain the documentation
+--------------------------
+
+Write documentation in reStructuredText under ``docs/``. Add new pages to the
+``index.rst`` table of contents, use Sphinx cross-references for local pages and
+Python objects, and keep usage examples aligned with the app and CSV schema.
+Update the user guide and data model when roles, validation, imports, exports,
+or timebase behavior change. Keep the README's quick start and documentation
+build command current.
+
+Sphinx and its theme dependencies live in the ``docs`` dependency group. Manage
+additional documentation packages with ``uv add --group docs PACKAGE`` and
+commit the updated ``pyproject.toml`` and ``uv.lock``. The Alabaster theme is
+included with Sphinx. Build output under ``docs/_build/`` is ignored by Git;
+commit documentation sources rather than generated HTML.
+
+API pages use ``sphinx.ext.autodoc`` to import the installed domain modules and
+read their actual signatures and docstrings. Keep those docstrings accurate.
+Do not autodocument ``app.py`` or call the Streamlit entry point while building
+docs. The build uses the editable package installed by uv and does not mock its
+runtime dependencies. The project version is read from package metadata.
+
+Treat Sphinx warnings as build failures using ``-W --keep-going``. The ``doctest``
+builder checks executable examples, while ``viewcode`` adds source links to the
+Python API reference. These are built-in Sphinx extensions; no hosted service is
+required to build or view the site.
+
+Executable domain example
+-------------------------
+
+The domain API can discover a listing and configure a row without running
+Streamlit. This example uses synthetic metadata:
+
+.. doctest::
+
+   >>> from datetime import datetime
+   >>> from fibo_table.stores import discover_blocks
+   >>> from fibo_table.assignments import (
+   ...     create_row, empty_table, export_csv, read_csv, update_assignments, validate,
+   ... )
+   >>> listing = (
+   ...     b"Subject : 001\n"
+   ...     b"Object ID : Wave1 - Stream Data Storage\n"
+   ...     b" Store ID : Wav1\n Channels : 1\n"
+   ... )
+   >>> blocks, errors = discover_blocks([("DemoTank/Block-001/StoresListing.txt", listing)])
+   >>> errors
+   []
+   >>> block = blocks[0]
+   >>> block.subject_id
+   '001'
+   >>> table = create_row(empty_table(), block, block.subject_id, "NA", datetime(2026, 1, 12, 9, 30))
+   >>> validate(table.iloc[0].to_dict(), block)[0]
+   ['Choose an experimental signal.']
+   >>> row_id = table.iloc[0]["row_id"]
+   >>> table = update_assignments(table, row_id, {
+   ...     "experimental_signal_store": "Wav1",
+   ...     "experimental_signal_channel": 1,
+   ... })
+   >>> validate(table.iloc[0].to_dict(), block)
+   ([], [])
+   >>> restored = read_csv(export_csv(table, {block.path: block}))
+   >>> restored.equals(table)
+   True
+
+Multiple sites in one block
+---------------------------
+
+Rows share discovered block metadata while retaining independent identifiers
+and role assignments. Metadata corrections target a stable row ID:
+
+.. doctest::
+
+   >>> multi = create_row(table, block, "001", "right", datetime(2026, 1, 12, 9, 30))
+   >>> multi.block_path.tolist()
+   ['DemoTank/Block-001', 'DemoTank/Block-001']
+   >>> multi.row_id.nunique()
+   2
+   >>> corrected = update_assignments(multi, multi.iloc[1].row_id, {"site_id": "right-corrected"})
+   >>> corrected.site_id.tolist()
+   ['NA', 'right-corrected']
+   >>> read_csv(export_csv(multi, {block.path: block})).equals(multi)
+   True
+
+Session datetime parsing
+------------------------
+
+Directory parsing and precision handling can also be used independently:
+
+.. doctest::
+
+   >>> from fibo_table.session import parse_synapse_datetime
+   >>> detected = parse_synapse_datetime("Tank/Subject-260616-131252")
+   >>> detected.isoformat()
+   '2026-06-16T13:12:52'
+   >>> parse_synapse_datetime("Tank/Subject-260616-131252", "minute").isoformat()
+   '2026-06-16T13:12:00'
+   >>> parse_synapse_datetime("Tank/Subject-260230-131252") is None
+   True
+
+Linked role templates
+---------------------
+
+Build groups from configured rows and apply them while retaining recording
+metadata:
+
+.. doctest::
+
+   >>> from dataclasses import replace
+   >>> from fibo_table.groups import create_assignment_group, apply_assignment_group
+   >>> from fibo_table.assignments import group_definitions
+   >>> grouped, presets = create_assignment_group(table, {}, "Rig A", row_id, {block.path: block})
+   >>> grouped.iloc[0].assignment_group
+   'Rig A'
+   >>> second_block = replace(block, path="DemoTank/Block-002")
+   >>> batch = create_row(grouped, second_block, "002", "site-B", datetime(2026, 1, 13, 9, 30))
+   >>> batch, failures = apply_assignment_group(
+   ...     batch, "Rig A", presets["Rig A"], [batch.iloc[-1].row_id],
+   ...     {block.path: block, second_block.path: second_block},
+   ... )
+   >>> failures
+   {}
+   >>> batch.assignment_group.tolist()
+   ['Rig A', 'Rig A']
+   >>> batch.subject_id.tolist()
+   ['001', '002']
+   >>> restored_groups = group_definitions(read_csv(export_csv(batch, {block.path: block, second_block.path: second_block})))
+   >>> restored_groups == presets
+   True
+
+Multiple timebase references
+----------------------------
+
+Store the complete reference list in the assignment row. Each label has its own
+event and edge, including multiple references to the same store:
+
+.. doctest::
+
+   >>> from fibo_table.stores import Block, Store
+   >>> from fibo_table.timebases import reference_assignments, timebase_references
+   >>> clocks = Block(block.path, (*block.stores, Store(
+   ...     "Cam1", "epocs", onsets=(2.0, 7.0), offsets=(4.0, 9.0),
+   ... )), "synthetic-clocks")
+   >>> references = [
+   ...     {"type": "epoc", "store": "Cam1", "label": "video", "edge": "onset", "event": 1},
+   ...     {"type": "epoc", "store": "Cam1", "label": "trial", "edge": "offset", "event": 2},
+   ... ]
+   >>> timed = update_assignments(table, row_id, reference_assignments(references))
+   >>> validate(timed.iloc[0].to_dict(), clocks)
+   ([], [])
+   >>> timebase_references(timed.iloc[0].to_dict()) == references
+   True
+   >>> read_csv(export_csv(timed, {clocks.path: clocks})).equals(timed)
+   True
