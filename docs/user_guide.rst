@@ -438,8 +438,8 @@ remain pending, including binary waveform values and transitions.
 Add subjects or sites
 ~~~~~~~~~~~~~~~~~~~~~
 
-Expand **Add Subject/Site to Block** within Batch. Enter **Number of additional
-subjects/sites per block**, select **Blocks**, and click **Add rows**.
+Expand **Add Subject/Site to Block** within Batch. Select **Blocks**, enter
+**Number of additional subjects/sites per block**, and click **Add rows**.
 The count is a positive integer number of extra rows, added to each selected
 recording block. Choices show full tank/block paths, so blocks in the same tank
 can be selected independently. Unselected blocks keep their current rows. Added drafts reuse

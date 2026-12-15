@@ -114,15 +114,15 @@ def batch_controls() -> None:
         st.session_state.batch_drafts = drafts
         with st.expander("Add Subject/Site to Block", expanded=False):
             with st.form("expand_batch", border=False):
+                selected = st.multiselect(
+                    "Blocks", sorted(blocks), key="expand_batch_blocks"
+                )
                 count = st.number_input(
                     "Number of additional subjects/sites per block",
                     min_value=1,
                     value=1,
                     step=1,
                     help="Adds this many extra rows to each selected block.",
-                )
-                selected = st.multiselect(
-                    "Blocks", sorted(blocks), key="expand_batch_blocks"
                 )
                 add = st.form_submit_button("Add rows")
             if add:

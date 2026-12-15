@@ -183,8 +183,8 @@ Existing rows retain their IDs. Each row is checked against its own block;
 invalid or incompatible rows are reported and retain their saved assignments.
 Successful rows become unchecked, and failed drafts stay editable for retry.
 
-Expand **Add Subject/Site to Block**, enter the number of additional subjects/sites,
-select **Blocks**, then click **Add rows**. This adds that many extra
+Expand **Add Subject/Site to Block**, select **Blocks**, enter the number of
+additional subjects/sites, then click **Add rows**. This adds that many extra
 drafts to each selected block. Choices show the full tank/block path so you can
 select individual blocks within a tank. Edit their subjects or sites to make each
 block/subject/site/session combination unique before approval. Uncheck **Approve**
