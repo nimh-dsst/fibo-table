@@ -252,6 +252,22 @@ type. Ambiguous entries remain visible for the user to classify; scientific
 roles are always chosen by the user. Channel lists and counts are used when
 present. When channel metadata is absent, enter the channel number manually.
 
+Stores labeled **streams** are available in every stream selector, including
+**Data stream store**, even when absent from the uploaded index. In
+**Discovered stores**, click **Check stream metadata** to have TDT confirm their
+type, channels, and sampling rate. **Confirm store types** also checks newly
+declared streams. A confirmed type conflict excludes that store from stream
+roles; missing or unreadable metadata leaves verification pending. Streams saved
+only in `.sev` files cannot be verified from metadata-only uploads. These
+checks confirm metadata without checking waveform samples or binary values.
+
+When **Confirm store types** defines a store as **epocs**, the app checks that
+exact store in the block's uploaded `.tsq` index. **Discovered stores** shows
+whether it was readable, empty, or could not be read. Successfully read event
+times appear when the store is selected as a timebase epoc. Include the matching
+`.tsq` and optional `.Tbk` metadata; waveform files are unnecessary. Read checks
+are retained for the current metadata revision and do not change assignments.
+
 Select or drop complete tank folders: the browser filters them before transfer,
 uploading only `StoresListing.txt` and optional `.tsq`, `.Tbk`, and `.tnt`
 metadata, with case-insensitive filename matching. Waveforms (`.tev`, `.sev`),

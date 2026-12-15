@@ -256,10 +256,33 @@ always pending in this metadata-only app.
 
 The source catalog distinguishes unknown metadata from observed metadata:
 ``Store.recorded`` is ``None`` without header confirmation, ``True`` when a store
-is found, and ``False`` when absent from successfully read headers. An empty
+is found, and ``False`` when absent from successfully read headers. This flag
+describes index presence rather than waveform availability. An empty
 channel tuple means channel identifiers are unknown. Epoc timestamp fields are
 ``None`` when unavailable; known timestamps may contain non-finite offsets,
 which cannot be used as reference times.
+
+``Store.stream_verified`` separately records the SDK's stream-type check:
+``True`` means the SDK returned that exact store as a stream, ``False`` means
+it identified a conflicting event type, and ``None`` means unconfirmed.
+``stream_read_error`` retains the reason for a pending or failed check.
+``Store.available`` keeps labeled streams selectable unless their SDK type is
+known to conflict, including streams previously marked absent from an index.
+This accounts for streams saved only in SEV files, which are outside metadata
+uploads. Other store types retain the index-presence rule. Selectors, signal
+validation, labeled data inputs, timebases, and groups use the same availability
+rule; inconclusive stream checks become pending validation and CSV notes.
+Successful checks update discovered channels and rate without loading samples.
+
+Confirming an unknown store as an epoc performs a targeted index read.
+``Store.epoc_checked`` records that attempt, and ``Store.epoc_read_error``
+retains any failure message. Successful reads populate the existing timestamp
+fields, preserving empty arrays and unusable edges. Failed reads retain the
+confirmed type and previous metadata. These checks and ``Block.metadata_files``
+(the block's uploaded index/settings bytes) belong to session source metadata,
+outside the assignment DataFrame and CSV. Results are reused on reruns and
+refreshed when uploaded metadata changes; confirmation does not create rows or
+alter role assignments.
 
 TDT references
 --------------

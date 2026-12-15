@@ -103,14 +103,23 @@ def test_labels_are_distinct_and_unknown_channels_remain_pending(data_block):
     )
     assert errors == []
     assert len(pending) == 1 and "channel availability" in pending[0]
-    unavailable = replace(
+    unconfirmed = replace(
         data_block,
         stores=tuple(
             replace(store, recorded=False) if store.name == "Inp_" else store
             for store in data_block.stores
         ),
     )
-    assert validate_data_streams(STREAMS, unavailable)[0]
+    errors, pending = validate_data_streams(STREAMS, unconfirmed)
+    assert not errors and any("Not found in the uploaded index" in n for n in pending)
+    conflicting = replace(
+        unconfirmed,
+        stores=tuple(
+            replace(store, stream_verified=False) if store.name == "Inp_" else store
+            for store in unconfirmed.stores
+        ),
+    )
+    assert validate_data_streams(STREAMS, conflicting)[0]
 
 
 def test_validation_csv_drafts_clearing_and_earlier_tables(

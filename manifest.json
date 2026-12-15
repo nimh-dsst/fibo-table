@@ -32,7 +32,7 @@
       "checksum": "65d3616852dbf7b1a6d4b53b00626032"
     },
     "README.md": {
-      "checksum": "1130a2a622c207c55286d399016c19d6"
+      "checksum": "5f477dca04b5263c778cb4503ee0883c"
     },
     "app.py": {
       "checksum": "aa26fabc5592a4a29209c23dc009a198"
@@ -44,7 +44,7 @@
       "checksum": "80ddeff8a42a39d4ccccef6623ac6158"
     },
     "src/fibo_table/assignments.py": {
-      "checksum": "ae5d57807488b88727904ef8274dfa68"
+      "checksum": "17742cb3c09022c2ca01ffc632f4fc85"
     },
     "src/fibo_table/batch.py": {
       "checksum": "0b9929ec07fd69cab7862b66efb253ef"
@@ -53,7 +53,7 @@
       "checksum": "94f600fcc345a9097080895f60b792b8"
     },
     "src/fibo_table/data_streams.py": {
-      "checksum": "3aa8861dc27afb353ccd04e803c3b643"
+      "checksum": "5ec8ede64a7a5b449ed0f660f8f3b3f2"
     },
     "src/fibo_table/epocs.py": {
       "checksum": "91c5c48b761a0752cbb09909b2cce1d0"
@@ -71,16 +71,16 @@
       "checksum": "d9663b1208566da509d8d2f5d091fbb7"
     },
     "src/fibo_table/stores.py": {
-      "checksum": "d1ca62a3047a7858bf38700468ab5567"
+      "checksum": "b2065014af83c3da5f949809bdf556ea"
     },
     "src/fibo_table/summary.py": {
       "checksum": "d11f7e00d1d9ac36709968179b2db0e6"
     },
     "src/fibo_table/timebases.py": {
-      "checksum": "093251ee9f7276d5f68c0466257207bd"
+      "checksum": "07e773a2dc0f0c1ae75ec4fa726e015c"
     },
     "src/fibo_table/ui.py": {
-      "checksum": "dc4e2fc1acbbea7e9694ec1e74006cbd"
+      "checksum": "b43a78bf1d4adf09674217d8ee337254"
     }
   }
 }

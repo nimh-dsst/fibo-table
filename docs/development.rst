@@ -22,7 +22,8 @@ Project layout
    * - ``src/fibo_table/summary.py``
      - Read-only Status, signal, data stream, raw, modulation, and timebase views.
    * - ``src/fibo_table/stores.py``
-     - Listing parsing, block discovery, and optional TDT header enrichment.
+     - Listing parsing, block discovery, optional TDT header enrichment, and
+       targeted epoc read checks and stream type/channel verification.
    * - ``src/fibo_table/epocs.py``
      - Read-only epoc event tables from uploaded index metadata, with explicit
        statuses for missing, non-finite, and open-ended edges.

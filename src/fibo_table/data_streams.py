@@ -81,11 +81,13 @@ def validate_data_streams(
         else:
             labels.add(label.casefold())
         store = block.store(stream["store"])
-        if store is None or store.kind != "streams" or store.recorded is False:
+        if store is None or store.kind != "streams" or not store.available:
             errors.append(
                 f"{title}: the selected source is not an available streams store."
             )
             continue
+        if store.stream_verification_note:
+            pending.append(f"{title}: {store.stream_verification_note}")
         channel = stream["channel"]
         if channel is None or channel < 1:
             errors.append(f"{title}: choose a positive channel number.")

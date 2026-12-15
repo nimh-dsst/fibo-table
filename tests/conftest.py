@@ -46,6 +46,42 @@ def paired_epoc_index():
 
 
 @pytest.fixture
+def stream_index():
+    """A TSQ with a multichannel stream and an epoc, without any waveforms."""
+    start = 1_700_000_000.0
+
+    def event(kind, name, channel, seconds):
+        return pack(
+            "<iiiHHdQif",
+            10,
+            kind,
+            int.from_bytes(name.encode(), "little"),
+            channel,
+            0,
+            start + seconds,
+            0,
+            0,
+            1017.25,
+        )
+
+    def marker(code, seconds):
+        return pack(
+            "<iiiHHdQif", 10, tdt.EVTYPE_MARK, code, 0, 0, start + seconds, 0, 0, 0.0
+        )
+
+    return b"".join(
+        [
+            bytes(40),
+            marker(tdt.EVMARK_STARTBLOCK, 0),
+            event(tdt.EVTYPE_STREAM, "Wav1", 3, 0.1),
+            event(tdt.EVTYPE_STREAM, "Wav1", 7, 0.1),
+            event(tdt.EVTYPE_STRON, "Cam1", 0, 2),
+            marker(tdt.EVMARK_STOPBLOCK, 10),
+        ]
+    )
+
+
+@pytest.fixture
 def block():
     return Block(
         "Tank/Block-001",

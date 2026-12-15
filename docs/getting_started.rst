@@ -148,6 +148,11 @@ preserves the tank name as well as the block name. If you prepare a metadata-onl
 copy, keep the original tank/block names and relative structure, including when
 restoring saved CSV assignments. The SDK reads the optional headers with
 ``tdt.read_block(headers=1)``; no ``.tev`` file is required for that read.
+Stores labeled as streams remain selectable when missing from the index, with
+verification pending. Use **Discovered stores** → **Check stream metadata** to
+have TDT verify exact store types, channels, and rates from the available index.
+Streams saved only in SEV files require their source recordings for confirmation;
+SEV files stay outside the metadata upload.
 Include the matching ``.tsq`` file to inspect epoc onsets and offsets. After
 creating a recording row, open **Streams and Epocs (S&E)** → **Timebases**,
 choose **Epoc**, and select **Timebase epoc store** to show **Epoc event times**.

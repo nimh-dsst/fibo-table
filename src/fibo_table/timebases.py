@@ -138,12 +138,14 @@ def validate_references(
             labels.add(label.strip().casefold())
         store = block.store(reference.get("store"))
         expected = "epocs" if kind == "epoc" else "streams"
-        if store is None or store.kind != expected or store.recorded is False:
+        if store is None or store.kind != expected or not store.available:
             errors.append(
                 f"{title}: the selected source is not an available {expected} store."
             )
             continue
         if kind == "stream":
+            if store.stream_verification_note:
+                pending.append(f"{title}: {store.stream_verification_note}")
             channel = reference.get("channel")
             if not isinstance(channel, int) or isinstance(channel, bool) or channel < 1:
                 errors.append(f"{title}: choose a positive channel number.")

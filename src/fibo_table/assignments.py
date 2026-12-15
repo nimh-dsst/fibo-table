@@ -189,11 +189,13 @@ def validate(row: dict, block: Block) -> tuple[list[str], list[str]]:
         title = SIGNAL_ROLES[role]
         store = block.store(str(name))
         expected = "streams"
-        if store is None or store.kind != expected or store.recorded is False:
+        if store is None or store.kind != expected or not store.available:
             errors.append(
                 f"{title}: the selected source is not an available {expected} store."
             )
             continue
+        if store.stream_verification_note:
+            pending.append(f"{title}: {store.stream_verification_note}")
         channel = row.get(f"{role}_channel")
         if not is_set(channel) or int(channel) != channel or int(channel) < 1:
             errors.append(f"{title}: choose a positive channel number.")

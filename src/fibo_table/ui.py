@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from dataclasses import replace
 from datetime import datetime, time
 from pathlib import Path, PurePosixPath
 
@@ -53,6 +52,8 @@ from fibo_table.stores import (
     STORE_TYPES,
     Block,
     Store,
+    check_streams,
+    confirm_store_types,
     discover_blocks,
     is_discovery_file,
 )
@@ -72,6 +73,8 @@ def _value(row: dict, field: str, fallback=None):
 def _pick(label: str, options: list, value, *, key: str, **kwargs):
     if key not in st.session_state:
         st.session_state[key] = value if value in options else None
+    elif st.session_state[key] is not None and st.session_state[key] not in options:
+        st.session_state[key] = None
     return st.selectbox(label, options, index=None, key=key, **kwargs)
 
 
@@ -168,6 +171,18 @@ def show_catalog(block: Block) -> Block:
         )
         for notice in block.notices:
             st.warning(notice)
+        for store in block.stores:
+            if store.kind == "epocs":
+                show_epoc_read_check(store)
+            elif store.kind == "streams":
+                show_stream_check(store)
+        if any(store.kind == "streams" for store in block.stores) and st.button(
+            "Check stream metadata", key=f"check_streams:{block.path}"
+        ):
+            with st.spinner("Checking stream types and channels…"):
+                block = check_streams(block)
+            st.session_state.blocks[block.path] = block
+            st.rerun()
         unknown = [s for s in block.stores if s.kind == "unknown"]
         if unknown:
             st.info(
@@ -183,19 +198,44 @@ def show_catalog(block: Block) -> Block:
                     key=f"kind:{block.path}:{block.fingerprint}:{store.name}",
                 )
             if st.button("Confirm store types", key=f"types:{block.path}"):
-                stores = tuple(
-                    replace(s, kind=choices[s.name]) if choices.get(s.name) else s
-                    for s in block.stores
-                )
-                block = replace(block, stores=stores)
+                with st.spinner("Confirming store types and checking metadata…"):
+                    block = confirm_store_types(block, choices)
                 st.session_state.blocks[block.path] = block
                 st.rerun()
     return block
 
 
+def show_stream_check(store: Store) -> None:
+    """Distinguish confirmed streams, pending metadata, and type conflicts."""
+    if store.stream_verified is False:
+        st.error(f"Stream {store.name}: type check failed. {store.stream_read_error}")
+    elif store.stream_verified is True:
+        st.success(f"Stream {store.name}: confirmed by TDT index metadata.")
+    if store.stream_verification_note:
+        st.warning(
+            f"Stream {store.name}: verification pending. "
+            f"{store.stream_verification_note}"
+        )
+
+
+def show_epoc_read_check(store: Store) -> None:
+    """Display the saved result of a confirmed epoc's read check."""
+    if not store.epoc_checked:
+        return
+    if store.epoc_read_error:
+        st.warning(f"Epoc {store.name}: read check failed. {store.epoc_read_error}")
+        return
+    count = max(len(store.onsets or ()), len(store.offsets or ()))
+    if not count:
+        st.warning(f"Epoc {store.name}: read successfully, but no events were found.")
+    else:
+        st.success(f"Epoc {store.name}: read successfully ({count} event(s)).")
+
+
 def show_epoc_events(store: Store) -> None:
     """Show uploaded timestamps for the selected epoc timebase source."""
     st.subheader("Epoc event times")
+    show_epoc_read_check(store)
     events = epoc_event_frame(store)
     if events.empty:
         if store.onsets is None or store.offsets is None:
@@ -542,6 +582,10 @@ def stream_reference(
     channel = None
     if name:
         store = block.store(name)
+        if store.stream_verification_note:
+            st.caption(
+                f"Stream metadata check pending: {store.stream_verification_note}"
+            )
         previous = (
             _value(row, f"{role}_channel")
             if name == _value(row, f"{role}_store")
@@ -554,11 +598,14 @@ def stream_reference(
             channel = store.channels[0]
         elif store.channels:
             default = previous if previous in store.channels else store.channels[0]
+            channel_key = f"{prefix}:channel:{name}"
+            if st.session_state.get(channel_key) not in store.channels:
+                st.session_state.pop(channel_key, None)
             channel = _pick(
                 f"{label} channel",
                 list(store.channels),
                 default,
-                key=f"{prefix}:channel:{name}",
+                key=channel_key,
             )
         else:
             channel = st.number_input(

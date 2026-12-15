@@ -14,9 +14,22 @@ block-relative seconds when available. A block's ``fingerprint`` identifies its
 uploaded metadata revision, while ``path`` identifies the shared source block.
 Multiple assignment rows can reference that block.
 Its optional ``subject_id`` supplies the editable default parsed from the listing.
+``Block.metadata_files`` retains immutable filename/byte pairs for uploaded
+TSQ/Tbk/TNT metadata, scoped to that block and fingerprint. ``read_epoc`` uses
+those files to read one exact epoc with a targeted header-only SDK call.
+``confirm_store_types`` applies choices to unknown stores and checks newly
+declared streams and epocs independently. ``Store.epoc_checked`` records an
+attempted read;
+``epoc_read_error`` holds a failure message or is null after success.
+``check_stream`` verifies one exact store's type, channels, and rate using
+header-only SDK reads. ``check_streams`` rechecks a block's labeled streams.
+``Store.stream_verified`` is true for an SDK stream, false for a known type
+conflict, and null when unconfirmed; ``stream_read_error`` describes a pending
+or failed check. ``Store.available`` allows unconfirmed streams to be selected,
+including stores absent from the uploaded index that may use SEV files.
 
 .. automodule:: fibo_table.stores
-   :members: Store, Block, is_discovery_file, parse_listing, parse_subject_id, discover_blocks, enrich_headers, upload_path
+   :members: Store, Block, is_discovery_file, parse_listing, parse_subject_id, discover_blocks, enrich_headers, read_epoc, check_stream, check_streams, confirm_store_types, upload_path
    :undoc-members:
 
 Epoc event inspection

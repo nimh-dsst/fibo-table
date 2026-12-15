@@ -41,11 +41,44 @@ store's type. Unknown stores remain visible: select their data types and click
 always selected by the user; a name such as ``465A`` does not automatically
 become the experimental signal.
 
+Stores labeled **streams** appear in every stream selector, including
+**Data stream store**, signal roles, and the binary-stream timebase. Confirming
+an unknown store as a stream also asks TDT to verify its exact store type,
+channel identifiers, and sampling rate. Use **Check stream metadata** in
+**Discovered stores** to check existing stream labels or retry a check. This is
+available without a selected recording row and retains pending role edits.
+
+Successful checks report **confirmed by TDT index metadata** and supply known
+channels to the assignment controls. If TDT identifies the store as an epoc,
+snippet, or scalar, the app reports the conflict and excludes it from stream
+selectors. Missing or unreadable indexes leave verification pending while the
+stream remains selectable, with manual channels when necessary. An entry absent
+from the uploaded TSQ is also pending: a stream saved only in SEV files cannot
+be confirmed from the uploaded metadata. Pending verification appears in
+validation notes and CSV exports. Header checks do not check waveform samples
+or establish that a timebase stream is binary.
+
+When you confirm a store as **epocs**, the app immediately checks whether that
+exact store can be read from this block's uploaded ``.tsq`` index, supplemented
+by optional ``.Tbk`` metadata. **Discovered stores** reports a successful read
+and event count, an empty epoc, or the reason the read could not be completed.
+Missing metadata prompts you to upload the matching index. A failed check keeps
+your confirmed type and existing metadata, and does not change recording rows
+or assignments. Other stores are checked independently.
+
+Successful reads supply the event timestamps shown when you select that store
+as a timebase epoc. Read results are retained for the current uploaded metadata
+revision; selecting stores or events and normal reruns do not repeat the read.
+Uploading revised metadata refreshes discovery and its checks. The targeted
+read needs no TEV or SEV files and does not infer event edges from stored values.
+
 If an uploaded block has a TSQ index, the app calls
 ``tdt.read_block(headers=1)`` to supplement the listing with recorded source
-types, channel identifiers, and available epoc timestamps. A listed store absent
-from successfully read headers is shown in the catalog but excluded from role
-choices. A failed header read leaves the parsed listing available with a message.
+types, channel identifiers, and available epoc timestamps. Streams missing from
+the index remain available with pending verification. Other listed store types
+absent from successfully read headers are shown in the catalog but excluded
+from role choices. A failed header read leaves the parsed listing available
+with a message.
 
 Inspect epoc onset and offset times
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -57,6 +90,8 @@ switching to **Stream** hides it. The read-only table shows each event's **Onset
 **Offset (s)** in seconds from block start, before any timebase alignment.
 Event numbers start at 1, matching the reference-event selector in Timebases.
 Inspection does not change assignments or select a timebase event.
+If the store was manually confirmed as an epoc, its read-check result also
+appears here.
 
 Times come from the uploaded ``.tsq`` index, supplemented by optional ``.Tbk``
 metadata. TEV and SEV waveform files are not required or loaded.
@@ -564,8 +599,11 @@ No blocks discovered
 
 No suitable source in a role selector
    Inspect **Discovered stores**. Confirm unknown data types. Stream roles only
-   accept streams and the epoc timebase only accepts epocs. A source absent from
-   successfully read headers cannot be assigned.
+   accept streams and the epoc timebase only accepts epocs. Use **Check stream
+   metadata** to verify labeled streams. A stream with a known conflicting SDK
+   type is excluded; an unconfirmed stream remains selectable with pending
+   checks. Other store types absent from successfully read headers cannot be
+   assigned.
 
 Pending verification notes
    Listings do not always contain channel or event details, and the app does not
