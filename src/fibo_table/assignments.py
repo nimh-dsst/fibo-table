@@ -13,7 +13,7 @@ from fibo_table.data_streams import (
     data_stream_references,
     validate_data_streams,
 )
-from fibo_table.session import truncate_datetime
+from fibo_table.session import DEFAULT_DATETIME_PRECISION, truncate_datetime
 from fibo_table.stores import Block
 from fibo_table.timebases import (
     LEGACY_FIELDS,
@@ -122,7 +122,7 @@ def create_row(
     site: str,
     session: datetime | None,
     *,
-    precision: str = "second",
+    precision: str = DEFAULT_DATETIME_PRECISION,
 ) -> pd.DataFrame:
     if not subject.strip() or not site.strip() or session is None:
         raise ValueError("Enter subject ID, site ID, and both session date and time.")

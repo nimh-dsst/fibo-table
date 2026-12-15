@@ -89,7 +89,8 @@ Expand **Subject-Site-Session (3S)**, choose **New**, then enter:
 * **Site ID**: the recording site identifier.
 * **Session date** and **Session time**: prefilled from the recording path when
   possible; review or edit them before saving.
-* **Session datetime precision**: defaults to seconds (full precision).
+* **Session datetime precision**: defaults to minutes for a new block;
+  saved values are retained when editing or adding rows in that block.
 
 The 3S section starts expanded and does not automatically collapse after a row
 is created. You can collapse it manually.
@@ -187,7 +188,11 @@ The inputs remain editable, with no automatic timezone conversion.
 Choose **Session datetime precision** before clicking **Create row** or
 **Update 3S**. Precision is applied when those details are saved. Smaller
 units are cleared without rounding, for both detected and manually entered
-values:
+values.
+
+Minutes is the default for new recordings, clearing seconds without rounding.
+Choose seconds to retain full precision. Existing saved rows keep their chosen
+precision, and New reuses the latest saved precision in that block when available.
 
 .. list-table::
    :header-rows: 1
@@ -195,9 +200,9 @@ values:
 
    * - Precision
      - Saved value for ``-260616-131252``
-   * - Seconds (full precision; default)
+   * - Seconds (full precision)
      - ``2026-06-16T13:12:52``
-   * - Minutes
+   * - Minutes (default)
      - ``2026-06-16T13:12:00``
    * - Hours
      - ``2026-06-16T13:00:00``
@@ -319,7 +324,9 @@ member moves only that recording into the new group.
 
 Expand **Apply groups to recordings** below the creation controls. Choose the
 group, select **Recording rows** or **Select all recording rows**, and click
-**Apply group to selected rows**. Each selected block is validated against
+**Apply group to selected rows**. Recording row choices show only subject, site,
+and session, with the session formatted using its saved datetime precision.
+Each selected block is validated against
 the group's sources, channels, and timebase settings. Compatible rows join the
 group; incompatible rows keep their prior assignments and membership, with
 block-specific errors shown in the panel. Upload each target block's metadata
@@ -388,7 +395,8 @@ Batch automation
 ----------------
 
 Once an assignment group exists, **Batch** appears below **Streams and Epocs
-(S&E)**. Its editable table covers every uploaded tank, showing each recording
+(S&E)**, initially collapsed. Open **Batch** manually to review its editable
+table, which covers every uploaded tank, showing each recording
 block separately with its full tank and block paths. Saved recordings are shown
 with their existing subject, site, session, precision, and group. A block with
 no saved recording receives one proposed row, using the subject from its
@@ -396,26 +404,31 @@ no saved recording receives one proposed row, using the subject from its
 conflicting subject metadata and invalid or missing datetimes need manual entry.
 Subject identifiers remain text, preserving leading zeros.
 
-When there is one group, it defaults on new and ungrouped rows. With multiple
+When there is one group, it defaults on new rows. With multiple
 groups, click each new row's **Assignment group** cell and choose its preset;
-existing memberships remain selected. If another group is created while drafts
+saved memberships always match Summary, including blank values for ungrouped
+recordings. Existing memberships override stale batch defaults and edits.
+Use **Apply groups to recordings** to change a saved recording's membership.
+If another group is created while drafts
 are pending, the previously automatic choice is cleared on unsaved rows.
 When the saved assignment table contains one distinct site, that site prefills
 new batch rows. Otherwise enter the site per row. Saved values take precedence
 over detected defaults. Batch session cells accept local ISO values such as
 ``2026-06-16T13:12:52``; **Datetime precision** is applied during approval without
-timezone conversion.
+timezone conversion. New drafts default to minutes when no saved precision
+is available; detected timestamps are truncated to the minute in those drafts.
 
 For one subject per tank, a common site, and one group, review the automatically
 filled rows and click **Approve batch**. Each checked row receives the group's
 complete signals, data inputs, and timebase settings. Approved recordings appear
 immediately in Summary and **Download assignments CSV**. Existing rows retain
-their IDs, and approving them again updates those same rows. Changed groups
-link the selected recording to the newly chosen preset.
+their IDs, and approving them again updates those same rows while preserving
+their saved role assignments and membership. Ungrouped saved recordings remain
+ungrouped with their independent role settings.
 
 Approval validates each recording against its own block, including store types,
 channels, and timebase settings. It rejects missing recording details, missing
-group choices, and duplicate block/subject/site/session combinations after
+group choices on new rows, and duplicate block/subject/site/session combinations after
 precision truncation. Compatible rows are saved; failed rows are reported by
 tank, block, subject, site, and session and retain their previous assignments
 and membership. Successful rows become unchecked. Correct failed drafts and

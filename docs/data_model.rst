@@ -94,7 +94,7 @@ nullable dtypes. Text fields use ``string`` and channel/event fields use
        timezone conversion. Components smaller than the selected precision are
        cleared when recording details are saved.
    * - ``session_datetime_precision``
-     - ``second`` (full precision; default), ``minute``, ``hour``, ``day``,
+     - ``second`` (full precision), ``minute`` (new-recording default), ``hour``, ``day``,
        ``month``, or ``year``. Day uses midnight; month/year also use the first
        day of the period.
    * - ``assignment_group``
@@ -197,7 +197,8 @@ See :ref:`assignment-groups` for membership and update behavior.
 
 For compatibility, CSVs from earlier versions may omit
 ``session_datetime_precision``; those rows default to ``second``. If present,
-the precision must be valid and the timestamp must agree with it. Dates are
+the precision must be valid and the timestamp must agree with it. New recordings
+default to ``minute``, while existing saved precision values are preserved. Dates are
 always serialized with seconds, while the separate precision field distinguishes
 a coarse session date from an exact midnight recording time. See
 :ref:`session-datetime` for automatic directory parsing and examples.
@@ -214,13 +215,17 @@ group configurations. No new CSV columns are introduced.
 Approval normalizes session precision before checking recording uniqueness.
 Each row is validated independently; failed rows preserve their saved values,
 roles, and membership, while successful rows are committed and unchecked in
-the review table. Repeated approval targets existing rows by ID. Full data
-input and timebase collections are copied from the selected group. Group
+the review table. Repeated approval targets existing rows by ID. Saved group
+memberships always override batch values by row ID, including null memberships.
+Approval retains saved rows' existing role settings and memberships. New rows'
+full data input and timebase collections are copied from the selected group. Group
 definitions remain unchanged by approval.
 
 Pending drafts and row expansion are session-only. They are not included in
 Summary or assignment CSVs. Saved recording changes refresh batch cells that
-have no pending edit. Removed saved rows disappear from the review table, and
+have no pending edit; group membership always follows Summary even when a batch
+edit conflicts. New rows retain their pending group choices. Removed saved rows
+disappear from the review table, and
 new metadata adds blocks without duplicating existing drafts. If a block has
 no saved or pending rows, it receives one fresh proposal. These proposals never
 create saved recordings automatically. See :ref:`batch-automation`.

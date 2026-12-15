@@ -11,6 +11,7 @@ from fibo_table.groups import (
     delete_assignment_group,
     unlink_assignment_group,
 )
+from fibo_table.session import format_session_datetime
 
 
 def assignment_widget_key(row: dict, suffix: str) -> str:
@@ -139,13 +140,14 @@ def assignment_group_controls(row: dict, values: dict) -> None:
     if not groups:
         return
     with st.expander("Apply groups to recordings", expanded=False):
-        labels = {
-            row["row_id"]: (
-                f"{row['block_path']} · {row['subject_id']} / {row['site_id']} "
-                f"· {row['session_datetime']}"
+        labels = {}
+        for recording in table.to_dict("records"):
+            session = format_session_datetime(
+                recording["session_datetime"], recording["session_datetime_precision"]
             )
-            for row in table.to_dict("records")
-        }
+            labels[recording["row_id"]] = (
+                f"{recording['subject_id']} / {recording['site_id']} · {session}"
+            )
         selected_group = st.selectbox(
             "Assignment group", sorted(groups), key="batch_group"
         )

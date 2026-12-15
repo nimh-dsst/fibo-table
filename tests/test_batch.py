@@ -12,7 +12,11 @@ from fibo_table.assignments import (
 )
 from fibo_table.batch import expand_batch_rows, reconcile_batch_rows
 from fibo_table.data_streams import data_stream_assignments
-from fibo_table.groups import approve_batch_rows, create_assignment_group
+from fibo_table.groups import (
+    apply_assignment_group,
+    approve_batch_rows,
+    create_assignment_group,
+)
 from fibo_table.stores import Store
 from fibo_table.timebases import reference_assignments
 
@@ -38,10 +42,49 @@ def test_prefill_uses_saved_identity_and_detected_new_blocks(batch_setup):
     assert drafts.site_id.tolist() == ["NA", "NA"]
     assert drafts.assignment_group.tolist() == ["Rig", "Rig"]
     assert drafts.iloc[0].row_id == table.iloc[0].row_id
-    assert drafts.iloc[1].session_datetime == "2026-06-16T13:12:52"
+    assert drafts.iloc[0].session_datetime_precision == "second"
+    assert drafts.iloc[1].session_datetime_precision == "minute"
+    assert drafts.iloc[1].session_datetime == "2026-06-16T13:12:00"
     assert drafts.tank_path.tolist() == ["Tank", "OtherTank"]
     assert drafts.row_id.is_unique
     assert len(table) == 1
+
+
+def test_saved_ungrouped_rows_do_not_receive_sole_group_default(batch_setup):
+    table, groups, blocks = batch_setup
+    table = update_assignments(table, table.iloc[0].row_id, {"assignment_group": None})
+    drafts = reconcile_batch_rows(None, table, blocks, list(groups))
+    assert pd.isna(drafts.iloc[0].assignment_group)
+    assert drafts.iloc[1].assignment_group == "Rig"
+
+
+@pytest.mark.parametrize("membership", ["Rig", "Other", None])
+def test_saved_groups_override_stale_drafts_by_row_id(batch_setup, membership):
+    table, groups, blocks = batch_setup
+    block = next(iter(blocks.values()))
+    table = create_row(table, block, "001", "right", datetime(2026, 5, 1, 9, 30))
+    drafts = reconcile_batch_rows(None, table, blocks, ["Rig", "Other"])
+    drafts.loc[:1, "assignment_group"] = "stale"
+    drafts.loc[0, "site_id"] = "pending site"
+    drafts.loc[2, "assignment_group"] = "Other"
+    changed = update_assignments(
+        table, table.iloc[0].row_id, {"assignment_group": membership}
+    )
+    refreshed = reconcile_batch_rows(
+        drafts,
+        changed,
+        blocks,
+        ["Rig", "Other"],
+        previous_table=table,
+        previous_groups=["Rig", "Other"],
+    )
+    saved_groups = refreshed.set_index("row_id").loc[table.row_id, "assignment_group"]
+    pd.testing.assert_series_equal(
+        saved_groups,
+        changed.set_index("row_id").assignment_group,
+    )
+    assert refreshed.iloc[0].site_id == "pending site"
+    assert refreshed.iloc[2].assignment_group == "Other"
 
 
 def test_ambiguous_defaults_and_missing_metadata_need_manual_entry(block, table):
@@ -183,14 +226,14 @@ def test_incompatible_rows_keep_saved_assignments_and_fail_by_row_id(batch_setup
     destination = list(blocks.values())[1]
     table = create_row(table, destination, "002", "left", datetime(2026, 6, 16))
     table = create_row(table, destination, "002", "right", datetime(2026, 6, 16))
-    table = update_assignments(
+    table, errors = apply_assignment_group(
         table,
-        table.iloc[1].row_id,
-        {
-            "experimental_signal_store": "_405A",
-            "experimental_signal_channel": 1,
-        },
+        "Rig",
+        groups["Rig"],
+        table.iloc[1:].row_id.tolist(),
+        blocks,
     )
+    assert not errors
     before = table.copy()
     blocks[destination.path] = replace(
         destination, stores=(Store("_405A", "streams", channels=(1,)),)
@@ -200,6 +243,39 @@ def test_incompatible_rows_keep_saved_assignments_and_fail_by_row_id(batch_setup
     assert set(failures) == set(table.iloc[1:].row_id)
     assert approved == [table.iloc[0].row_id]
     pd.testing.assert_frame_equal(result, before)
+
+
+def test_approval_preserves_saved_membership_and_independent_roles(batch_setup):
+    table, groups, blocks = batch_setup
+    row_id = table.iloc[0].row_id
+    table = update_assignments(
+        table,
+        row_id,
+        {
+            "assignment_group": None,
+            "experimental_signal_store": "_405A",
+            "experimental_signal_channel": 1,
+        },
+    )
+    drafts = reconcile_batch_rows(None, table, blocks, list(groups))
+    drafts.loc[0, "assignment_group"] = "Rig"
+    result, failures, approved = approve_batch_rows(table, drafts, groups, blocks)
+    assert not failures
+    assert approved == drafts.row_id.tolist()
+    pd.testing.assert_series_equal(result.iloc[0], table.iloc[0])
+    assert result.iloc[1].assignment_group == "Rig"
+    assert result.iloc[1].experimental_signal_channel == 3
+
+
+def test_approval_does_not_reassign_saved_member_from_stale_group_choice(batch_setup):
+    table, groups, blocks = batch_setup
+    groups["Other"] = {**groups["Rig"], "experimental_signal_channel": 1}
+    drafts = reconcile_batch_rows(None, table, blocks, list(groups))
+    drafts.loc[0, "assignment_group"] = "Other"
+    drafts.loc[1, "include"] = False
+    result, failures, _ = approve_batch_rows(table, drafts, groups, blocks)
+    assert not failures
+    pd.testing.assert_frame_equal(result, table)
 
 
 def test_duplicates_are_rejected_after_datetime_precision(batch_setup):

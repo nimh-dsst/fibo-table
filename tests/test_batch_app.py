@@ -52,7 +52,7 @@ def test_batch_appears_after_creating_group_and_one_approval_fills_table(block, 
     widget(app.selectbox, "Experimental signal store").select("_465A").run()
     widget(app.text_input, "New group name").input("Rig")
     widget(app.button, "Add Group").click().run()
-    assert widget(app.expander, "Batch").proto.expanded
+    assert not widget(app.expander, "Batch").proto.expanded
     drafts = app.session_state["batch_drafts"]
     assert drafts.subject_id.tolist() == ["001", "002"]
     assert drafts.site_id.tolist() == ["NA", "NA"]
@@ -161,3 +161,58 @@ def test_deleted_group_disappears_from_pending_batch_choices(
     widget(app.button, "Confirm delete group").click().run()
     assert "Batch" not in [e.label for e in app.expander]
     assert len(app.session_state["assignments"]) == 1
+
+
+def test_saved_groups_follow_summary_despite_stale_editor_choices(
+    block, table, configured_row
+):
+    app = app_for(block, table, configured_row, multiple_groups=True)
+    widget(app.selectbox, "Recording block").select(block.path).run()
+    source_id = table.iloc[0].row_id
+    edit_batch(
+        app,
+        {
+            0: {"assignment_group": "Other rig", "site_id": "pending site"},
+            1: {"assignment_group": "Other rig", "subject_id": "0002"},
+        },
+    )
+    assert not app.exception
+    drafts = app.session_state["batch_drafts"]
+    assert drafts.iloc[0].assignment_group == "Rig"
+    assert drafts.iloc[0].site_id == "pending site"
+    assert drafts.iloc[1].assignment_group == "Other rig"
+    # Changes through the saved-recording controls override batch state by row ID.
+    widget(app.selectbox, "Assignment group").select("Other rig").run()
+    widget(app.multiselect, "Recording rows").set_value([source_id]).run()
+    widget(app.button, "Apply group to selected rows").click().run()
+    assert app.session_state["batch_drafts"].iloc[0].assignment_group == "Other rig"
+    widget(app.button, "Remove selected rows from group").click().run()
+    assert pd.isna(app.session_state["batch_drafts"].iloc[0].assignment_group)
+    assert app.session_state["batch_drafts"].iloc[1].assignment_group == "Other rig"
+    widget(app.button, "Approve batch").click().run()
+    assert not app.exception
+    saved = app.session_state["assignments"]
+    assert len(saved) == 2
+    assert pd.isna(saved.iloc[0].assignment_group)
+    assert saved.iloc[0].experimental_signal_channel == 1
+    assert saved.iloc[0].site_id == "pending site"
+    assert saved.iloc[1].assignment_group == "Other rig"
+    status = next(e.value for e in app.dataframe if "Status" in e.value.columns)
+    assert pd.isna(status.iloc[0].Group)
+    assert status.iloc[1].Group == "Other rig"
+
+
+def test_leaving_only_group_keeps_saved_batch_row_ungrouped(
+    block, table, configured_row
+):
+    app = app_for(block, table, configured_row)
+    widget(app.selectbox, "Recording block").select(block.path).run()
+    widget(app.button, "Leave assignment group").click().run()
+    assert not app.exception
+    assert "Rig" in app.session_state["assignment_groups"]
+    assert pd.isna(app.session_state["batch_drafts"].iloc[0].assignment_group)
+    assert app.session_state["batch_drafts"].iloc[1].assignment_group == "Rig"
+    widget(app.button, "Approve batch").click().run()
+    assert not app.exception
+    assert pd.isna(app.session_state["assignments"].iloc[0].assignment_group)
+    assert app.session_state["assignments"].iloc[1].assignment_group == "Rig"

@@ -74,7 +74,14 @@ def data_block(block):
 
 @pytest.fixture
 def table(block):
-    return create_row(empty_table(), block, "001", "NA", datetime(2026, 5, 1, 9, 30))
+    return create_row(
+        empty_table(),
+        block,
+        "001",
+        "NA",
+        datetime(2026, 5, 1, 9, 30),
+        precision="second",
+    )
 
 
 @pytest.fixture

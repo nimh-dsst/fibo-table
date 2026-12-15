@@ -172,9 +172,9 @@ Table design rules:
   `-yymmdd-hhmmss` directory suffix, checking the block first and then its nearest
   parents. Interpret two-digit years as 2000–2099; absent or invalid timestamps
   require manual entry. Saved values take precedence over detection.
-- Default `session_datetime_precision` to `second` (full precision). Support
-  `minute`, `hour`, `day`, `month`, and `year`, truncating smaller components when
-  recording details are created or updated. Day precision uses midnight;
+- Default `session_datetime_precision` to `minute`. Support
+  `second` (full precision), `hour`, `day`, `month`, and `year`, truncating smaller
+  components when recording details are created or updated. Day precision uses midnight;
   month/year also use the first day. A manual date suffices for day/month/year
   precision. Apply no timezone conversion.
 - Persist datetime precision in the DataFrame and CSV. Accept earlier CSVs and

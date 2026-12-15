@@ -7,7 +7,7 @@ from uuid import uuid4
 import pandas as pd
 
 from fibo_table.assignments import RECORD_FIELDS, empty_table, is_set
-from fibo_table.session import parse_synapse_datetime
+from fibo_table.session import DEFAULT_DATETIME_PRECISION, parse_synapse_datetime
 from fibo_table.stores import Block
 
 BATCH_FIELDS = (*RECORD_FIELDS, "assignment_group", "include")
@@ -29,7 +29,7 @@ def _same(left, right) -> bool:
 def _new_draft(
     block: Block, site: str | None, group: str | None, table: pd.DataFrame
 ) -> dict:
-    session = parse_synapse_datetime(block.path)
+    session = parse_synapse_datetime(block.path, DEFAULT_DATETIME_PRECISION)
     saved = table[table["block_path"] == block.path]
     latest = saved.iloc[-1].to_dict() if not saved.empty else {}
     return {
@@ -42,11 +42,24 @@ def _new_draft(
             "session_datetime", session.isoformat() if session else None
         ),
         "session_datetime_precision": latest.get(
-            "session_datetime_precision", "second"
+            "session_datetime_precision", DEFAULT_DATETIME_PRECISION
         ),
         "assignment_group": group,
         "include": True,
     }
+
+
+def sync_saved_batch_groups(drafts: pd.DataFrame, table: pd.DataFrame) -> pd.DataFrame:
+    """Mirror saved group memberships by row ID, including ungrouped rows.
+
+    The assignment table used by Summary overrides every saved row's batch
+    group. Group choices on new drafts and all other pending cells are retained.
+    """
+    result = drafts.copy()
+    groups = table.set_index("row_id")["assignment_group"]
+    saved = result["row_id"].isin(groups.index)
+    result.loc[saved, "assignment_group"] = result.loc[saved, "row_id"].map(groups)
+    return result
 
 
 def reconcile_batch_rows(
@@ -61,7 +74,9 @@ def reconcile_batch_rows(
     """Add discovered blocks and saved rows while retaining pending edits.
 
     Saved details take precedence over detection. External recording edits
-    refresh fields that have no pending batch edit. Removed saved rows disappear.
+    refresh recording fields that have no pending batch edit. Saved group
+    memberships always match the assignment table, including null memberships.
+    Removed saved rows disappear.
     A sole group/site supplies new defaults; adding a second group clears the
     automatic choice on unsaved rows so a group must be chosen explicitly.
     """
@@ -80,7 +95,7 @@ def reconcile_batch_rows(
         ):
             continue
         if row_id in saved:
-            for field in (*RECORD_FIELDS[1:], "assignment_group"):
+            for field in RECORD_FIELDS[1:]:
                 if row_id in previous and _same(row[field], previous[row_id][field]):
                     row[field] = saved[row_id][field]
         else:
@@ -103,9 +118,7 @@ def reconcile_batch_rows(
                 {
                     **{field: row[field] for field in RECORD_FIELDS[1:]},
                     "row_id": row_id,
-                    "assignment_group": row["assignment_group"]
-                    if is_set(row["assignment_group"])
-                    else group,
+                    "assignment_group": row["assignment_group"],
                     "include": True,
                 }
             )
@@ -113,7 +126,9 @@ def reconcile_batch_rows(
     for path in sorted(blocks):
         if path not in represented:
             rows.append(_new_draft(blocks[path], site, group, table))
-    return pd.DataFrame(rows, columns=BATCH_FIELDS).astype(BATCH_SCHEMA)
+    return sync_saved_batch_groups(
+        pd.DataFrame(rows, columns=BATCH_FIELDS).astype(BATCH_SCHEMA), table
+    )
 
 
 def expand_batch_rows(

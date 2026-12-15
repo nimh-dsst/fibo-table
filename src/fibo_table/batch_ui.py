@@ -5,7 +5,12 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from fibo_table.batch import BATCH_FIELDS, expand_batch_rows, reconcile_batch_rows
+from fibo_table.batch import (
+    BATCH_FIELDS,
+    expand_batch_rows,
+    reconcile_batch_rows,
+    sync_saved_batch_groups,
+)
 from fibo_table.group_ui import refresh_assignment_widgets
 from fibo_table.groups import approve_batch_rows
 from fibo_table.session import DATETIME_PRECISIONS
@@ -44,14 +49,16 @@ def batch_controls() -> None:
         _reset_editor(rows)
     st.session_state.batch_saved_snapshot = table.copy()
     st.session_state.batch_group_names = names
-    with st.expander("Batch", expanded=True):
+    with st.expander("Batch", expanded=False):
         if not blocks:
             st.info("Upload tank directories to prepare batch assignments.")
             return
         st.caption(
             "Review subjects, sites, sessions, and groups, then approve checked rows. "
             "Each block is shown separately within its tank. "
-            "A sole group and sole saved site are prefilled."
+            "New rows use a sole group and sole saved site as defaults. "
+            "Saved rows show their group from Summary; change existing memberships "
+            "in Apply groups to recordings."
         )
         if len(groups) > 1:
             st.info("Choose an assignment group for each new batch row.")
@@ -93,10 +100,17 @@ def batch_controls() -> None:
                 "assignment_group": st.column_config.SelectboxColumn(
                     "Assignment group",
                     options=names,
+                    help=(
+                        "Choose a group for new rows. Saved rows follow Summary; "
+                        "change their group in Apply groups to recordings."
+                    ),
                 ),
             },
         )
-        drafts = edited[list(BATCH_FIELDS)].copy()
+        drafts = sync_saved_batch_groups(edited[list(BATCH_FIELDS)], table)
+        if not drafts.equals(edited[list(BATCH_FIELDS)]):
+            _reset_editor(drafts)
+            st.rerun()
         st.session_state.batch_drafts = drafts
         with st.expander("Add Subject/Site to Block", expanded=False):
             with st.form("expand_batch", border=False):

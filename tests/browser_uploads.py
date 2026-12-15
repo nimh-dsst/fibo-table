@@ -471,6 +471,10 @@ def test_batch_prefills_uploaded_tanks_and_approves_for_export(page, tmp_path):
     choose_option(page, "Experimental signal store", "Wav1")
     page.get_by_role("textbox", name="New group name", exact=True).fill("Shared rig")
     page.get_by_role("button", name="Add Group", exact=True).click()
+    expect(
+        page.get_by_role("button", name="Approve batch", exact=True)
+    ).not_to_be_visible()
+    page.locator("summary").filter(has_text="Batch").click()
     expect(page.get_by_role("button", name="Approve batch", exact=True)).to_be_visible()
     picker.set_input_files(str(second.parent))
     expect(page.get_by_text("Directories: BatchA, BatchB", exact=True)).to_be_visible()
@@ -489,8 +493,8 @@ def test_batch_prefills_uploaded_tanks_and_approves_for_export(page, tmp_path):
     assert [row["site_id"] for row in rows] == ["left", "left"]
     assert [row["assignment_group"] for row in rows] == ["Shared rig", "Shared rig"]
     assert [row["session_datetime"] for row in rows] == [
-        "2026-06-16T13:12:52",
-        "2026-06-17T10:15:30",
+        "2026-06-16T13:12:00",
+        "2026-06-17T10:15:00",
     ]
     assert all(row["assignment_status"] == "configured" for row in rows)
     expect(

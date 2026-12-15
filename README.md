@@ -145,13 +145,17 @@ in **New** mode, without a selected recording row, or before uploading metadata.
 
 ## Batch automation
 
-Creating an assignment group reveals **Batch**, with an editable row for every
+Creating an assignment group reveals **Batch**, initially collapsed. Open it
+manually to review an editable row for every
 uploaded recording block, showing its tank and block paths. Saved rows retain
 their subject/site/session details; new blocks use the subject from
 `StoresListing.txt` and the session datetime parsed from the directory name.
-Missing values require manual entry. A single group is selected automatically,
+Missing values require manual entry. A single group is selected automatically for new rows,
 and a single site in the saved assignment table prefills new rows. With multiple
 groups, choose a group in each new row's **Assignment group** cell.
+Saved rows always show the group in Summary, including blank memberships.
+Change their membership through **Apply groups to recordings**; stale Batch
+choices cannot relink or move a saved recording to another group.
 
 For one subject per tank, a common site, and one group, simply review the
 prefilled table and click **Approve batch**, then download the assignment CSV.
@@ -193,15 +197,19 @@ then the nearest enclosing directory with a timestamp. Two-digit years map to
 2000–2099. Missing or invalid timestamps leave the fields available for manual
 entry. Saved values take precedence over detection, and both inputs stay editable.
 
-**Session datetime precision** defaults to **Seconds (full precision)**. Choose
-minutes, hours, day, month, or year to clear smaller units when creating or
-updating the recording details. For example, minutes stores `13:12:00`; day
+**Session datetime precision** defaults to **Minutes** for new recordings.
+Choose seconds for full precision, or hours, day, month, or year to clear smaller
+units when creating or updating the recording details. For example, minutes
+stores `13:12:00`; day
 stores midnight; month/year also use the first day of the period. Values are
 truncated without rounding or timezone conversion. For day/month/year precision,
 a manual date can be saved without entering a time.
 
 The chosen precision is saved as `session_datetime_precision` in the table and
 CSV. CSVs from earlier versions are still accepted with full precision assumed.
+Saved precision values are retained, including when reused as defaults for
+another subject/site in the same block. New Batch rows also default to minutes
+when no saved precision is available.
 
 ## Store discovery
 

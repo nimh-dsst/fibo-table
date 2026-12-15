@@ -75,7 +75,7 @@ def test_status_view_keeps_all_recordings_and_source_identity(block, batch):
     assert result.Session.tolist() == [
         "2026-05-01 09:30:00",
         "2026-06",
-        "2026-05-01 09:30:00",
+        "2026-05-01 09:30",
     ]
     assert (
         result.index.get_level_values("block_path").tolist()

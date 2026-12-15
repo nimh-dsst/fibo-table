@@ -6,6 +6,8 @@ import re
 from datetime import datetime
 from pathlib import PurePosixPath
 
+DEFAULT_DATETIME_PRECISION = "minute"
+
 DATETIME_PRECISIONS = {
     "second": "Seconds (full precision)",
     "minute": "Minutes",

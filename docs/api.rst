@@ -37,11 +37,14 @@ Session datetimes
 
 Directory parsing returns a local, timezone-naive datetime or ``None`` when no
 valid suffix is available. Precision truncation preserves the supplied datetime's
-timezone and clears smaller components. See :ref:`session-datetime` for the
+timezone and clears smaller components. Raw parsing retains seconds by default;
+new recordings use ``DEFAULT_DATETIME_PRECISION`` (``minute``). Saved precision
+values are preserved; legacy tables without a precision column default to seconds.
+See :ref:`session-datetime` for the
 supported precision levels and directory precedence.
 
 .. automodule:: fibo_table.session
-   :members: parse_synapse_datetime, truncate_datetime, format_session_datetime
+   :members: DEFAULT_DATETIME_PRECISION, parse_synapse_datetime, truncate_datetime, format_session_datetime
 
 Assignment tables
 -----------------
@@ -93,15 +96,20 @@ Batch recording drafts
 
 ``reconcile_batch_rows`` prepares an editable recording review table without
 changing saved assignments. It retains stable IDs and pending edits while
-adding new blocks and refreshing unchanged saved details. ``expand_batch_rows``
+adding new blocks and refreshing unchanged saved details. Saved memberships
+always mirror the assignment table, including nulls. ``sync_saved_batch_groups``
+applies this rule after editor changes while retaining new rows' group choices
+and all other pending cells. ``expand_batch_rows``
 adds a positive integer number of drafts per selected recording block, using
 full block paths to distinguish blocks within and across tanks.
 ``approve_batch_rows`` in :mod:`fibo_table.groups` returns the saved table,
 errors keyed by draft row ID, and approved row IDs. Each included row is saved
-only after its recording identity and full group configuration pass validation.
+only after its recording identity and configuration pass validation. Saved rows
+retain their current roles and membership regardless of a stale batch choice;
+new rows receive their selected group's full configuration.
 
 .. automodule:: fibo_table.batch
-   :members: single_site, reconcile_batch_rows, expand_batch_rows
+   :members: single_site, reconcile_batch_rows, expand_batch_rows, sync_saved_batch_groups
 
 Timebase collections
 --------------------

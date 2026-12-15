@@ -306,6 +306,10 @@ def test_create_bulk_link_propagate_and_leave_group(block, table, configured_row
     create_group(app)
     widget(app.selectbox, "Recording block").select(second.path).run()
     target_id = table.iloc[1].row_id
+    assert widget(app.multiselect, "Recording rows").options == [
+        "001 / NA · 2026-05-01 09:30:00",
+        "subject-2 / site-2 · 2026-06-17 09:30",
+    ]
     widget(app.multiselect, "Recording rows").set_value([target_id]).run()
     widget(app.button, "Apply group to selected rows").click().run()
     assert not app.exception
@@ -351,7 +355,8 @@ def test_new_row_gets_selected_group_automatically(block, table, configured_row)
     assert new.experimental_signal_store == "_465A"
     assert new.experimental_signal_channel == 3
     assert new.subject_id == "new-subject" and new.site_id == "new-site"
-    assert new.session_datetime == "2026-06-17T13:12:52"
+    assert new.session_datetime == "2026-06-17T13:12:00"
+    assert new.session_datetime_precision == "minute"
     assert widget(app.radio, "3S mode").value == "Edit Existing"
     assert widget(app.text_input, "Subject ID").value == "new-subject"
     assert widget(app.text_input, "Site ID").value == "new-site"

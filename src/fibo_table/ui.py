@@ -45,6 +45,7 @@ from fibo_table.groups import (
 )
 from fibo_table.session import (
     DATETIME_PRECISIONS,
+    DEFAULT_DATETIME_PRECISION,
     format_session_datetime,
     parse_synapse_datetime,
 )
@@ -429,7 +430,9 @@ def recording_details(block: Block, existing: dict | None) -> dict | None:
             step=1,
         )
         precision_options = list(DATETIME_PRECISIONS)
-        previous_precision = _value(defaults, "session_datetime_precision", "second")
+        previous_precision = _value(
+            defaults, "session_datetime_precision", DEFAULT_DATETIME_PRECISION
+        )
         precision = st.selectbox(
             "Session datetime precision",
             precision_options,

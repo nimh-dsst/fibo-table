@@ -145,6 +145,8 @@ Streamlit. This example uses synthetic metadata:
    >>> block.subject_id
    '001'
    >>> table = create_row(empty_table(), block, block.subject_id, "NA", datetime(2026, 1, 12, 9, 30))
+   >>> table.iloc[0].session_datetime_precision
+   'minute'
    >>> validate(table.iloc[0].to_dict(), block)[0]
    ['Choose an experimental signal.']
    >>> row_id = table.iloc[0]["row_id"]

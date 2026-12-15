@@ -282,27 +282,30 @@ def test_saved_legacy_timebases_remain_until_explicitly_removed(block, table):
         "Tank-260616-131252/Block-001",
     ],
 )
-def test_session_autofill_full_precision_and_manual_override(block, path):
+def test_session_autofill_defaults_to_minutes_and_allows_full_precision_override(
+    block, path
+):
     block = replace(block, path=path)
     app = AppTest.from_file(APP)
     app.session_state["blocks"] = {block.path: block}
     app.run()
     assert widget(app.date_input, "Session date").value == date(2026, 6, 16)
     assert widget(app.time_input, "Session time").value == time(13, 12, 52)
-    assert widget(app.selectbox, "Session datetime precision").value == "second"
+    assert widget(app.selectbox, "Session datetime precision").value == "minute"
     widget(app.text_input, "Subject ID").input("001")
     widget(app.text_input, "Site ID").input("NA")
     widget(app.button, "Create row").click().run()
     assert not app.exception
     assert (
         app.session_state["assignments"].iloc[0].session_datetime
-        == "2026-06-16T13:12:52"
+        == "2026-06-16T13:12:00"
     )
     widget(app.selectbox, "Recording row").select(
         app.session_state["assignments"].iloc[0].row_id
     ).run()
     widget(app.date_input, "Session date").set_value(date(2026, 6, 20))
     widget(app.time_input, "Session time").set_value(time(10, 25, 30))
+    widget(app.selectbox, "Session datetime precision").select("second")
     widget(app.button, "Update 3S").click().run()
     app.run()
     assert not app.exception

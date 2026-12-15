@@ -26,6 +26,16 @@ def test_recording_details_are_required(block, subject, site, session):
         create_row(empty_table(), block, subject, site, session)
 
 
+def test_new_recordings_default_to_minute_precision(block):
+    table = create_row(
+        empty_table(), block, "001", "NA", datetime(2026, 6, 16, 13, 12, 52)
+    )
+    assert table.iloc[0].session_datetime_precision == "minute"
+    assert table.iloc[0].session_datetime == "2026-06-16T13:12:00"
+    with pytest.raises(ValueError, match="duplicate recording rows"):
+        create_row(table, block, "001", "NA", datetime(2026, 6, 16, 13, 12, 59))
+
+
 def test_multiple_sites_share_a_block_and_editing_preserves_row_identity(block, table):
     table = create_row(table, block, "001", "site-2", datetime(2026, 5, 1, 9, 30))
     assert table.block_path.tolist() == [block.path, block.path]
@@ -191,7 +201,12 @@ def test_legacy_csv_defaults_to_full_precision(table):
 @pytest.mark.parametrize("precision", ["invalid", "minute"])
 def test_inconsistent_csv_datetime_precision_is_rejected(block, precision):
     table = create_row(
-        empty_table(), block, "001", "NA", datetime(2026, 6, 16, 13, 12, 52)
+        empty_table(),
+        block,
+        "001",
+        "NA",
+        datetime(2026, 6, 16, 13, 12, 52),
+        precision="second",
     )
     table.loc[0, "session_datetime_precision"] = precision
     with pytest.raises(ValueError, match="precision"):

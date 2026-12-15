@@ -7,6 +7,7 @@ from datetime import datetime
 import pandas as pd
 
 from fibo_table.assignments import (
+    ASSIGNMENT_FIELDS,
     SCHEMA,
     assignment_values,
     create_row,
@@ -17,6 +18,7 @@ from fibo_table.assignments import (
     update_assignments,
     validate,
 )
+from fibo_table.session import DEFAULT_DATETIME_PRECISION
 from fibo_table.stores import Block
 
 
@@ -28,8 +30,10 @@ def approve_batch_rows(
 ) -> tuple[pd.DataFrame, dict[str, list[str]], list[str]]:
     """Save included batch rows with compatible groups, returning failures and IDs.
 
-    Each row is committed only after its recording identity and entire group
-    configuration pass validation against its own block. Failed rows preserve
+    New rows receive their selected group configuration. Saved rows retain
+    their current assignments and membership, including no group, regardless of
+    stale batch choices. Each row is committed only after its recording identity
+    and configuration pass validation against its own block. Failed rows preserve
     their prior assignments and membership. Stable IDs make repeat approval
     idempotent. Duplicate recording identities are rejected after precision is
     applied. Group definitions and input DataFrames are never mutated.
@@ -44,11 +48,12 @@ def approve_batch_rows(
             continue
         row_id = draft["row_id"]
         try:
+            existing = result[result["row_id"] == row_id]
             block = blocks.get(draft["block_path"])
             if block is None:
                 raise ValueError("Upload this block's metadata to check compatibility.")
             group = draft.get("assignment_group")
-            if not is_set(group) or group not in groups:
+            if existing.empty and (not is_set(group) or group not in groups):
                 raise ValueError("Choose an available assignment group for this row.")
             try:
                 session = datetime.fromisoformat(str(draft.get("session_datetime", "")))
@@ -62,23 +67,33 @@ def approve_batch_rows(
                 str(draft["subject_id"]) if is_set(draft.get("subject_id")) else "",
                 str(draft["site_id"]) if is_set(draft.get("site_id")) else "",
                 session,
-                precision=draft.get("session_datetime_precision", "second"),
+                precision=draft.get(
+                    "session_datetime_precision", DEFAULT_DATETIME_PRECISION
+                ),
             )
             recording.loc[0, "row_id"] = row_id
             # A saved row's source block is immutable; only its 3S values change.
-            existing = result[result["row_id"] == row_id]
             if not existing.empty and existing.iloc[0].block_path != block.path:
                 raise ValueError("A saved recording cannot be moved to another block.")
+            if not existing.empty:
+                for field in (*ASSIGNMENT_FIELDS, "assignment_group"):
+                    recording.loc[0, field] = existing.iloc[0][field]
             candidate = pd.concat(
                 [result[result["row_id"] != row_id], recording], ignore_index=True
             ).astype(SCHEMA)
             ensure_unique_recordings(candidate)
-            candidate, errors = apply_assignment_group(
-                candidate, group, groups[group], [row_id], blocks
-            )
-            if errors:
-                failures[row_id] = errors[row_id]
-                continue
+            if existing.empty:
+                candidate, errors = apply_assignment_group(
+                    candidate, group, groups[group], [row_id], blocks
+                )
+                if errors:
+                    failures[row_id] = errors[row_id]
+                    continue
+            else:
+                errors, _ = validate(recording.iloc[0].to_dict(), block)
+                if errors:
+                    failures[row_id] = errors
+                    continue
             # Retain the position and identity of existing rows.
             if not existing.empty:
                 values = candidate[candidate["row_id"] == row_id].iloc[0].to_dict()
