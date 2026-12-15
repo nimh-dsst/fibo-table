@@ -53,7 +53,10 @@ def assignment_group_controls(row: dict, values: dict) -> None:
         name = left.text_input(
             "New group name",
             key=assignment_widget_key(row, "new_group_name"),
-            help="Save the current signal and timebase selections as a linked group.",
+            help=(
+                "Save the current signal, data stream, and timebase selections "
+                "as a linked group."
+            ),
         )
         with right:
             create = st.form_submit_button("Add Group")

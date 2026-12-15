@@ -52,12 +52,20 @@ Role definitions
    * - ``isosbestic_modulating_signal``
      - No
      - Isosbestic modulation signal.
+   * - ``data_streams``
+     - No
+     - Multiple labeled auxiliary stream/channel inputs, such as optogenetic signals.
 
 No optional role depends on another optional role being assigned. Each stream
 reference preserves the exact store name, including case and underscores, and
 a specific TDT channel number. Channel 0 is not a valid role assignment.
 Timebase roles can have multiple labeled references of either type in one row;
 each reference keeps independent source, event, edge, and trimming settings.
+Data streams form a separate optional collection. Each has a distinct label,
+an exact stream store name, and a positive TDT channel identifier. Labels are
+unique within this collection, ignoring case and surrounding whitespace;
+timebase labels remain independent. No analog threshold, binary encoding,
+photometry role, or optogenetic pulse interpretation is inferred.
 
 DataFrame and CSV fields
 ------------------------
@@ -96,6 +104,11 @@ nullable dtypes. Text fields use ``string`` and channel/event fields use
        (``epoc`` or ``stream``), ``store``, ``label``, ``edge``, and one-based
        ``event``. Stream objects also have ``channel`` and ``trim``. Only scalar
        configuration values are stored; absent settings use JSON ``null``.
+   * - ``data_streams``
+     - JSON list of labeled data inputs. Each object has ``label`` and ``store``
+       strings and an integer ``channel``. Only scalar configuration values are
+       allowed; incomplete draft settings may be JSON ``null``. Labels are
+       trimmed; store names preserve exact spelling and case.
    * - ``<stream_role>_store``, ``<stream_role>_channel``
      - Store and channel for a signal role or ``timebase_stream``.
    * - ``timebase_epoc_store``
@@ -131,6 +144,17 @@ An incomplete configuration can remain a draft; each reference is checked
 against its own block when validating rows or applying groups. Groups include
 the complete reference collection, including an empty list when unassigned.
 
+The ``data_streams`` collection stores every auxiliary input in list order.
+Missing values and the explicit JSON value ``[]`` both mean no assigned inputs.
+Earlier CSVs and session tables without the column default to no inputs. UI
+saves write the full list, and Summary's **Data Stream** view expands it to
+one row per input, retaining recordings without inputs with blank fields.
+CSV import rejects malformed JSON, unknown fields, nonscalar values, and
+noninteger channel representations. Drafts with incomplete settings remain
+available for correction; validation checks each assigned source and channel
+against its own block. Groups include the complete list, including empty lists,
+and reject conflicting lists among linked members on CSV restore.
+
 Exports add two derived fields:
 
 ``assignment_status``
@@ -149,6 +173,13 @@ Row IDs are unique, as are combinations of ``block_path``, ``subject_id``,
 and CSV imports enforce these constraints. Precision truncation occurs before
 duplicate checks; the precision label alone does not distinguish rows. Imported
 ISO datetimes are normalized to include seconds without timezone conversion.
+
+``remove_row`` removes exactly one row by its stable ``row_id`` and preserves
+every surviving row's values and dtypes, even when several rows share a block.
+Only the positional index and displayed row numbers are reset. Removing a row
+does not modify recordings, discovered block metadata, other group members, or
+session group definitions. UI removal requires **Remove row** mode and a
+row-specific confirmation button in 3S. New exports contain the remaining rows.
 
 The group column may be omitted in older CSVs and defaults to unassigned. Groups
 are reconstructed from member rows; members with the same name must have the

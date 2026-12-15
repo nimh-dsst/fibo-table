@@ -39,17 +39,21 @@ list does not imply waveform validation. ``export_csv`` adds current status and
 notes, and ``read_csv`` restores the schema while preserving text identifiers.
 ``ensure_unique_recordings`` rejects duplicate row IDs and repeated block/
 subject/site/session combinations. Rows at different sites can share a block.
+``remove_row`` returns a copy without exactly one selected row ID, preserving
+the remaining rows and nullable dtypes. It rejects missing or nonunique IDs;
+the UI separately requires an explicit confirmation button before calling it.
 
 .. automodule:: fibo_table.assignments
-   :members: empty_table, create_row, update_assignments, validate, ensure_unique_recordings, export_csv, read_csv, assignment_values, group_definitions
+   :members: empty_table, create_row, update_assignments, remove_row, validate, ensure_unique_recordings, export_csv, read_csv, assignment_values, group_definitions
 
 Summary views
 -------------
 
 ``summary_frame`` projects the authoritative table into Status, Signals,
-Raw signals, Modulating signals, or Timebases. It preserves block paths and
+Data Stream, Raw signals, Modulating signals, or Timebases. It preserves block paths and
 row IDs in the index and leaves the source table unchanged. Timebases keeps
-every reference, including multiple references of the same type.
+every reference, including multiple references of the same type. Data Stream
+keeps every labeled data input and shows blank fields for unassigned recordings.
 
 .. automodule:: fibo_table.summary
    :members: summary_frame
@@ -78,6 +82,18 @@ every source and setting against block metadata without loading waveform data.
 
 .. automodule:: fibo_table.timebases
    :members: timebase_references, reference_assignments, encode_references, validate_references
+
+Data stream collections
+-----------------------
+
+``data_stream_references`` reads the complete input list, defaulting to no
+inputs for earlier rows. ``data_stream_assignments`` prepares canonical JSON
+settings for ``update_assignments`` or a group. ``validate_data_streams`` checks
+labels, store types, and channels against the recording's own block without
+loading or interpreting waveform samples.
+
+.. automodule:: fibo_table.data_streams
+   :members: data_stream_references, data_stream_assignments, encode_data_streams, validate_data_streams
 
 Schema
 ------

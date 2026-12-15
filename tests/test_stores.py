@@ -46,6 +46,22 @@ def test_native_listing_preserves_stores_and_missing_metadata():
     assert stores["PC0_"].kind == "unknown"
 
 
+def test_data_input_stream_discovery_preserves_source_identity():
+    listing = b"""Object ID: Input - Data Input Stream
+Store ID: Inp_
+Channels: 3, 7
+Rate: 1017.25 Hz
+Object ID: Sensor
+Store ID: Aux_
+Event Type: streams
+"""
+    stores = parse_listing(listing)
+    assert stores[0] == Store(
+        "Inp_", "streams", "Input - Data Input Stream", (3, 7), 1017.25
+    )
+    assert stores[1].name == "Aux_" and stores[1].kind == "streams"
+
+
 @pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16", "cp1252"])
 def test_listing_encodings_and_explicit_type(encoding):
     content = (

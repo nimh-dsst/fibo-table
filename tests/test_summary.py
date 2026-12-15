@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from fibo_table.assignments import create_row, empty_table, update_assignments
+from fibo_table.data_streams import data_stream_assignments
 from fibo_table.session import format_session_datetime
 from fibo_table.summary import SUMMARY_VIEWS, summary_frame
 from fibo_table.timebases import reference_assignments
@@ -133,6 +134,40 @@ def test_timebase_view_keeps_every_reference_and_unassigned_recordings(block, ba
 @pytest.mark.parametrize("view", SUMMARY_VIEWS)
 def test_empty_summary_views_are_supported(view):
     assert summary_frame(empty_table(), {}, view).empty
+
+
+def test_data_stream_view_keeps_every_input_and_unassigned_recordings(
+    data_block, table
+):
+    table = update_assignments(
+        table,
+        table.iloc[0].row_id,
+        data_stream_assignments(
+            [
+                {"label": "opto", "store": "Inp_", "channel": 3},
+                {"label": "force", "store": "Inp_", "channel": 7},
+            ]
+        ),
+    )
+    table = create_row(table, data_block, "001", "right", datetime(2026, 5, 1))
+    original = table.copy(deep=True)
+    result = summary_frame(table, {data_block.path: data_block}, "Data Stream")
+    assert result.columns.tolist() == [
+        "Subject",
+        "Site",
+        "Session",
+        "Label",
+        "Store",
+        "Channel",
+    ]
+    assert result.iloc[:2].Label.tolist() == ["opto", "force"]
+    assert result.iloc[:2].Store.tolist() == ["Inp_", "Inp_"]
+    assert result.iloc[:2].Channel.tolist() == [3, 7]
+    assert pd.isna(result.iloc[2].Label)
+    assert result.index.get_level_values("row_id").tolist() == [
+        table.iloc[0].row_id
+    ] * 2 + [table.iloc[1].row_id]
+    pd.testing.assert_frame_equal(table, original)
 
 
 @pytest.mark.parametrize(

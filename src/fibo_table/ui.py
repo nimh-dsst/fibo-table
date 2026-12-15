@@ -19,8 +19,14 @@ from fibo_table.assignments import (
     group_definitions,
     is_set,
     read_csv,
+    remove_row,
     update_assignments,
     validate,
+)
+from fibo_table.data_streams import (
+    data_stream_assignments,
+    data_stream_references,
+    validate_data_streams,
 )
 from fibo_table.group_ui import (
     assignment_group_controls,
@@ -199,7 +205,10 @@ def recording_selection(block: Block) -> dict | None:
         st.session_state[row_key] = matches.iloc[-1]["row_id"]
 
     def edit_selected_row():
-        if st.session_state.get(row_key) in rows:
+        if (
+            st.session_state.get(row_key) in rows
+            and st.session_state.get(mode_key) != "Remove row"
+        ):
             st.session_state[mode_key] = "Edit Existing"
 
     def recording_label(row_id):
@@ -263,6 +272,41 @@ def existing_recordings(block: Block, existing: dict | None) -> None:
     st.dataframe(display, hide_index=True, width="stretch")
 
 
+def remove_recording(block_path: str, row_id: str) -> None:
+    """Handle explicit confirmation before the next widget-rendering pass."""
+    if (
+        st.session_state.get("selected_block") != block_path
+        or st.session_state.get(f"recording_mode:{block_path}") != "Remove row"
+        or st.session_state.get(f"recording_row:{block_path}") != row_id
+    ):
+        return
+    try:
+        remaining = remove_row(st.session_state.assignments, row_id)
+    except ValueError as error:
+        st.session_state.recording_removal_error = str(error)
+        return
+    st.session_state.assignments = remaining
+    st.session_state[f"recording_mode:{block_path}"] = "New"
+    st.session_state[f"recording_row:{block_path}"] = None
+    revision_key = f"recording_new_revision:{block_path}"
+    st.session_state[revision_key] = st.session_state.get(revision_key, 0) + 1
+    if "group_targets" in st.session_state:
+        st.session_state.group_targets = [
+            target for target in st.session_state.group_targets if target != row_id
+        ]
+    for key in list(st.session_state):
+        if key.startswith(f"assign:{row_id}:") or key in (
+            f"reference_type:{row_id}",
+            f"open_timebase_type:{row_id}",
+        ):
+            del st.session_state[key]
+    if st.session_state.get("open_recording_row") == (block_path, row_id):
+        st.session_state.pop("open_recording_row")
+    if st.session_state.get("saved_row") == row_id:
+        st.session_state.pop("saved_row")
+    st.session_state.recording_removal_feedback = "Recording row removed."
+
+
 def recording_details(block: Block, existing: dict | None) -> dict | None:
     table = st.session_state.assignments
     matches = table[table["block_path"] == block.path]
@@ -270,14 +314,38 @@ def recording_details(block: Block, existing: dict | None) -> dict | None:
     new_revision_key = f"recording_new_revision:{block.path}"
     mode = st.radio(
         "3S mode",
-        ["New", "Edit Existing"],
+        ["New", "Edit Existing", "Remove row"],
         index=None,
         key=mode_key,
         horizontal=True,
         label_visibility="collapsed",
     )
-    if mode == "Edit Existing" and matches.empty:
+    if feedback := st.session_state.pop("recording_removal_feedback", None):
+        st.success(feedback)
+    if error := st.session_state.pop("recording_removal_error", None):
+        st.error(error)
+    if mode in ("Edit Existing", "Remove row") and matches.empty:
         st.info("No saved rows for this block. Choose New to create one.")
+        return None
+    if mode == "Remove row":
+        if existing is None:
+            st.info("Choose a saved Recording row above to remove.")
+            return None
+        session = format_session_datetime(
+            existing["session_datetime"], existing["session_datetime_precision"]
+        )
+        st.warning(
+            f"Remove {existing['subject_id']} / {existing['site_id']} · {session} "
+            f"from {block.path}? This removes this row's saved assignments and "
+            "group membership. Source recordings are kept."
+        )
+        st.button(
+            "Confirm remove row",
+            type="primary",
+            key=f"remove_recording:{block.path}:{existing['row_id']}",
+            on_click=remove_recording,
+            args=(block.path, existing["row_id"]),
+        )
         return None
     defaults = existing or (matches.iloc[-1].to_dict() if not matches.empty else {})
     st.caption(
@@ -433,7 +501,7 @@ def stream_reference(
             else None
         )
         if (
-            role in ("experimental_signal", "isosbestic_signal")
+            role in ("experimental_signal", "isosbestic_signal", "data_stream")
             and len(store.channels) == 1
         ):
             channel = store.channels[0]
@@ -675,6 +743,108 @@ def timebase_controls(block: Block, row: dict) -> dict:
     return reference_assignments(references)
 
 
+def data_stream_controls(block: Block, row: dict) -> dict:
+    collection_key = assignment_widget_key(row, "data_streams")
+    if collection_key not in st.session_state:
+        st.session_state[collection_key] = data_stream_references(row)
+    streams = st.session_state[collection_key]
+    editor_key = assignment_widget_key(row, "data_stream_editor")
+    if editor_key not in st.session_state:
+        st.session_state[editor_key] = {
+            "revision": 0,
+            "index": None,
+            "reference": None,
+        }
+    editor = st.session_state[editor_key]
+    previous = editor["reference"] or {}
+    draft = {
+        "row_id": f"{row['row_id']}:data_stream:{editor['revision']}",
+        "data_stream_store": previous.get("store"),
+        "data_stream_channel": previous.get("channel"),
+    }
+    st.caption(
+        "Label each input, choose its store and channel, then click Add data stream. "
+        "You can add multiple inputs. Save assignments to save the list."
+    )
+    label = st.text_input(
+        "Data stream label",
+        value=previous.get("label") or "",
+        placeholder="e.g. opto_left, force, temperature",
+        key=assignment_widget_key(draft, "label"),
+    )
+    values = stream_reference(block, draft, "data_stream", "Data stream")
+    candidate = {
+        "label": label.strip(),
+        "store": values["data_stream_store"],
+        "channel": values["data_stream_channel"],
+    }
+    editor["reference"] = candidate
+    editing = editor["index"]
+    if st.button(
+        "Add data stream" if editing is None else "Update data stream",
+        key=assignment_widget_key(row, "add_data_stream"),
+    ):
+        proposed = list(streams)
+        if editing is None:
+            proposed.append(candidate)
+        else:
+            proposed[editing] = candidate
+        errors, _ = validate_data_streams(proposed, block)
+        if errors:
+            for error in errors:
+                st.error(error)
+        else:
+            st.session_state[collection_key] = proposed
+            editor.update(revision=editor["revision"] + 1, index=None, reference=None)
+            st.rerun()
+    if editing is not None and st.button(
+        "Cancel data stream edit", key=assignment_widget_key(row, "cancel_data_stream")
+    ):
+        editor.update(revision=editor["revision"] + 1, index=None, reference=None)
+        st.rerun()
+    if streams:
+        st.dataframe(
+            pd.DataFrame(streams).rename(
+                columns={
+                    "label": "Label",
+                    "store": "Store",
+                    "channel": "Channel",
+                }
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        selected = st.selectbox(
+            "Added data stream",
+            range(len(streams)),
+            index=None,
+            key=assignment_widget_key(
+                row, f"selected_data_stream:{editor['revision']}"
+            ),
+            format_func=lambda index: (
+                f"{streams[index]['label']} · {streams[index]['store']} "
+                f"/ channel {streams[index]['channel']}"
+            ),
+        )
+        left, right = st.columns(2)
+        if left.button("Edit data stream", disabled=selected is None):
+            editor.update(
+                revision=editor["revision"] + 1,
+                index=selected,
+                reference=dict(streams[selected]),
+            )
+            st.rerun()
+        if right.button("Remove data stream", disabled=selected is None):
+            st.session_state[collection_key] = [
+                stream for index, stream in enumerate(streams) if index != selected
+            ]
+            editor.update(revision=editor["revision"] + 1, index=None, reference=None)
+            st.rerun()
+    else:
+        st.caption("No data streams added.")
+    return data_stream_assignments(streams)
+
+
 def assign_roles(block: Block, row: dict) -> None:
     precision = _value(row, "session_datetime_precision", "second")
     subject, site, session = st.columns([1, 1, 2])
@@ -718,6 +888,8 @@ def assign_roles(block: Block, row: dict) -> None:
                         visible=signal == "experimental" or show_isosbestic,
                     )
                 )
+    with st.expander("Data streams", expanded=False):
+        values.update(data_stream_controls(block, row))
     with st.expander("Timebases"):
         values.update(timebase_controls(block, row))
     save_label = "Save group assignments" if group is not None else "Save assignments"
@@ -799,6 +971,11 @@ def assignment_table() -> None:
                 "One row per timebase reference. Recordings without references "
                 "have blank timebase fields."
             )
+        elif view == "Data Stream":
+            st.caption(
+                "One row per labeled data stream. Recordings without data streams "
+                "have blank input fields."
+            )
         st.caption(
             "Complete means the assignment settings pass the available metadata "
             "checks; waveform values remain unchecked and unchanged."
@@ -856,6 +1033,14 @@ def main() -> None:
                 name: assignment_values(values)
                 for name, values in st.session_state.assignment_groups.items()
             }
+    if "data_streams" not in st.session_state.assignments.columns:
+        table = st.session_state.assignments
+        table["data_streams"] = pd.Series(pd.NA, index=table.index, dtype="string")
+        if "assignment_groups" in st.session_state:
+            st.session_state.assignment_groups = {
+                name: assignment_values(values)
+                for name, values in st.session_state.assignment_groups.items()
+            }
     if "assignment_groups" not in st.session_state:
         st.session_state.assignment_groups = group_definitions(
             st.session_state.assignments
@@ -883,10 +1068,16 @@ def main() -> None:
         elif block is None:
             st.info("Choose a tank directory above to discover streams and epocs.")
         elif st.session_state.assignments["block_path"].eq(block.path).any():
-            st.info(
-                "Choose a saved Recording row above to assign its streams and epocs. "
-                "After Create row, the 3S form stays in New until you select a row."
-            )
+            if st.session_state.get(f"recording_mode:{block.path}") == "Remove row":
+                st.info(
+                    "Choose Edit Existing in 3S to edit this row's streams and epocs."
+                )
+            else:
+                st.info(
+                    "Choose a saved Recording row above to assign its streams "
+                    "and epocs. "
+                    "After Create row, the 3S form stays in New until you select a row."
+                )
         else:
             st.info(
                 "Create a row in Subject-Site-Session (3S), then select it in "

@@ -56,10 +56,12 @@ the environment-variable override.
    A store with one known channel uses it
    automatically; otherwise choose or enter the channel. **Isosbestic signal
    store (optional)** follows and also uses its sole known channel automatically.
-   Expand **Raw signals**, **Modulating signals**, or **Timebases** for additional
+   Expand **Raw signals**, **Modulating signals**, **Data streams**, or **Timebases** for additional
    roles. The raw and modulating sections show isosbestic selectors when an
    isosbestic signal store is selected; hiding them retains their selections.
    Click **Add timebase** for each configured timebase reference.
+   In **Data streams**, add labeled store/channel inputs such as `opto_left`
+   and `opto_right` with **Add data stream** before saving assignments.
 5. Click **Save assignments**. Choose **New** in 3S to add another site in this
    block, or select a **Recording row** above to edit an existing row. Save
    metadata corrections with **Update 3S**. Switch blocks to work with another recording.
@@ -87,22 +89,32 @@ are saved. Changes to role selectors take effect in the table when you click
 **Save assignments**. Download the CSV to retain your work across browser
 sessions or server restarts.
 
+To remove a saved recording row, select its **Recording row**, choose
+**Remove row** in the 3S radio buttons, review its block, subject, site, and
+session, then click **Confirm remove row**. Selecting the mode or changing rows
+does not remove anything. Confirmation removes only that row and its assignments
+from the current table; source recordings, other rows, and group presets are
+retained. The form returns to **New** after removal. Download a new CSV to save
+the remaining table.
+
 ## Summary views
 
 **Summary** defaults to **Status**, showing Status, Subject, Site, Session, and
 Group. Group shows saved assignment membership and stays blank for ungrouped rows.
 Draft rows are yellow; complete rows are green. Switch to **Signals** for
-experimental and isosbestic sources, **Raw signals**, **Modulating signals**, or
-**Timebases**. Each view keeps the subject, site, and session; signal cells show
+experimental and isosbestic sources, **Data Stream**, **Raw signals**,
+**Modulating signals**, or **Timebases**. Data Stream shows each input's label,
+store, and channel on a separate row, retaining recordings without inputs with
+blank fields. Each view keeps the subject, site, and session; signal cells show
 both store and channel. Timebases shows every reference in a separate row,
 including blank fields for recordings without references. Session values use
 their saved precision. CSV downloads always contain the full assignment table.
 
 ## Assignment groups
 
-Use linked assignment groups to reuse the same signal and timebase settings:
+Use linked assignment groups to reuse the same signal, data stream, and timebase settings:
 
-1. Choose the signal and timebase settings under **Streams and Epocs (S&E)**.
+1. Choose the signal, data stream, and timebase settings under **Streams and Epocs (S&E)**.
 2. Enter a **New group name** there and click **Add Group**. This saves the current
    selections as a group and links this recording. No separate save is needed.
 3. Expand **Apply groups to recordings**, select **Recording rows** (or **Select
@@ -121,6 +133,23 @@ Use **Leave assignment group** for independent editing, or remove selected rows'
 group links in bulk. Their saved assignments are retained. Group names and links
 are restored from exported CSVs; older CSVs import without groups. Groups with no
 member rows remain available in the current session but are absent from CSVs.
+
+## Data stream inputs
+
+Use **Data streams** in **Streams and Epocs (S&E)** for multiple labeled auxiliary
+inputs, including optogenetic signals, force sensors, or other continuous data.
+Give each input a distinct label and choose its exact stream store and TDT
+channel. Add, edit, or remove entries in the list, then **Save assignments**.
+For a store with one discovered channel, that channel is used automatically and
+the channel selector is hidden; its actual TDT channel identifier is preserved.
+Unknown channel metadata permits manual entry with a pending check. Ambiguous
+store types still require confirmation in **Discovered stores**.
+
+Inputs are optional and independent of signal and timebase roles. The app
+preserves their references and original timing without thresholding analog
+values, decoding pulses, or assuming a binary optogenetic format. Groups include
+the entire input list. The nullable `data_streams` column stores that list as
+scalar JSON in the DataFrame and CSV; earlier CSVs restore without inputs.
 
 ## Session datetimes
 

@@ -20,7 +20,7 @@ Project layout
      - Browser filtering before tank upload, including directory drops and
        relative paths. Scoped to the tank uploader; CSV restores are independent.
    * - ``src/fibo_table/summary.py``
-     - Read-only Status, signal, raw, modulation, and timebase table views.
+     - Read-only Status, signal, data stream, raw, modulation, and timebase views.
    * - ``src/fibo_table/stores.py``
      - Listing parsing, block discovery, and optional TDT header enrichment.
    * - ``src/fibo_table/assignments.py``
@@ -28,6 +28,9 @@ Project layout
    * - ``src/fibo_table/timebases.py``
      - Multiple labeled references, scalar JSON persistence, legacy conversion,
        and metadata validation for each reference.
+   * - ``src/fibo_table/data_streams.py``
+     - Labeled data input collections, scalar JSON persistence, and per-block
+       store/channel validation without waveform interpretation.
    * - ``src/fibo_table/groups.py``
      - Linked role templates, compatibility-checked batch updates, and CSV merging.
    * - ``src/fibo_table/group_ui.py``
@@ -78,7 +81,8 @@ Streamlit server):
 
 Alternatively, set ``FIBO_TABLE_BROWSER_EXECUTABLE`` to an installed Chrome or
 Chromium executable. These tests check the actual submitted files, directory
-selection and nested drops, adding tanks, metadata size errors, and CSV uploads.
+selection and nested drops, adding tanks, metadata size errors, CSV uploads,
+assigning multiple data inputs, and confirming 3S row removal through the browser.
 
 Maintain the documentation
 --------------------------
@@ -164,6 +168,22 @@ and role assignments. Metadata corrections target a stable row ID:
    >>> read_csv(export_csv(multi, {block.path: block})).equals(multi)
    True
 
+Removing a recording row
+-------------------------
+
+Removal targets a stable row ID, retaining other sites in the same block:
+
+.. doctest::
+
+   >>> from fibo_table.assignments import remove_row
+   >>> remaining = remove_row(multi, multi.iloc[0].row_id)
+   >>> remaining.site_id.tolist()
+   ['right']
+   >>> remaining.row_id.tolist() == [multi.iloc[1].row_id]
+   True
+   >>> len(multi)
+   2
+
 Session datetime parsing
 ------------------------
 
@@ -209,6 +229,34 @@ metadata:
    >>> restored_groups = group_definitions(read_csv(export_csv(batch, {block.path: block, second_block.path: second_block})))
    >>> restored_groups == presets
    True
+
+Labeled data inputs
+-------------------
+
+Data inputs preserve multiple independent stream/channel references without
+assuming a binary waveform or optogenetic encoding:
+
+.. doctest::
+
+   >>> from fibo_table.data_streams import data_stream_assignments, data_stream_references
+   >>> from fibo_table.stores import Block, Store
+   >>> inputs_block = Block(block.path, (*block.stores, Store(
+   ...     "Inp_", "streams", channels=(3, 7),
+   ... )), "data-example")
+   >>> inputs = [
+   ...     {"label": "opto_left", "store": "Inp_", "channel": 3},
+   ...     {"label": "force", "store": "Inp_", "channel": 7},
+   ... ]
+   >>> with_inputs = update_assignments(table, row_id, data_stream_assignments(inputs))
+   >>> data_stream_references(with_inputs.iloc[0].to_dict()) == inputs
+   True
+   >>> validate(with_inputs.iloc[0].to_dict(), inputs_block)
+   ([], [])
+   >>> read_csv(export_csv(with_inputs, {block.path: inputs_block})).equals(with_inputs)
+   True
+   >>> from fibo_table.summary import summary_frame
+   >>> summary_frame(with_inputs, {block.path: inputs_block}, "Data Stream").Label.tolist()
+   ['opto_left', 'force']
 
 Multiple timebase references
 ----------------------------

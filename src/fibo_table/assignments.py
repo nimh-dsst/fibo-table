@@ -8,6 +8,11 @@ from uuid import uuid4
 
 import pandas as pd
 
+from fibo_table.data_streams import (
+    data_stream_assignments,
+    data_stream_references,
+    validate_data_streams,
+)
 from fibo_table.session import truncate_datetime
 from fibo_table.stores import Block
 from fibo_table.timebases import (
@@ -50,6 +55,7 @@ for role in TIMEBASES:
     SCHEMA[f"{role}_event"] = "Int64"  # One-based event number in the UI and export.
 SCHEMA["timebase_stream_trim"] = "string"
 SCHEMA["timebase_references"] = "string"
+SCHEMA["data_streams"] = "string"
 ASSIGNMENT_FIELDS = tuple(field for field in SCHEMA if field not in RECORD_FIELDS)
 SCHEMA["assignment_group"] = "string"
 
@@ -61,6 +67,7 @@ def assignment_values(row: dict) -> dict:
         for field in ASSIGNMENT_FIELDS
     }
     values.update(reference_assignments(timebase_references(row)))
+    values.update(data_stream_assignments(data_stream_references(row)))
     return values
 
 
@@ -136,6 +143,21 @@ def create_row(
     return result
 
 
+def remove_row(table: pd.DataFrame, row_id: str) -> pd.DataFrame:
+    """Remove exactly one saved row by ID, preserving every other assignment.
+
+    Recording files and shared block metadata are unaffected. Group definitions
+    are managed separately, so removing a group's last member need not delete
+    its session preset. The returned table has a fresh positional index.
+    """
+    selection = table["row_id"].eq(row_id).fillna(False)
+    if selection.sum() != 1:
+        raise ValueError(
+            "The selected recording row no longer exists or is not unique."
+        )
+    return table.loc[~selection].copy().reset_index(drop=True)
+
+
 def validate(row: dict, block: Block) -> tuple[list[str], list[str]]:
     """Return configuration errors and checks requiring recording data."""
     errors: list[str] = []
@@ -188,6 +210,15 @@ def validate(row: dict, block: Block) -> tuple[list[str], list[str]]:
     else:
         errors.extend(timebase_errors)
         pending.extend(timebase_pending)
+    try:
+        data_errors, data_pending = validate_data_streams(
+            data_stream_references(row), block
+        )
+    except ValueError as error:
+        errors.append(str(error))
+    else:
+        errors.extend(data_errors)
+        pending.extend(data_pending)
     return errors, pending
 
 
@@ -197,6 +228,8 @@ def update_assignments(table: pd.DataFrame, row_id: str, values: dict) -> pd.Dat
     if selection.sum() != 1:
         raise ValueError("The selected recording row no longer exists.")
     values = dict(values)
+    if is_set(values.get("data_streams")):
+        values.update(data_stream_assignments(data_stream_references(values)))
     if is_set(values.get("timebase_references")):
         values.update(reference_assignments(timebase_references(values)))
     elif set(LEGACY_FIELDS) & values.keys() and is_set(
@@ -261,6 +294,8 @@ def read_csv(content: bytes) -> pd.DataFrame:
         table["assignment_group"] = pd.NA
     if "timebase_references" not in table.columns:
         table["timebase_references"] = pd.NA
+    if "data_streams" not in table.columns:
+        table["data_streams"] = pd.NA
     if set(SCHEMA) - set(table.columns):
         raise ValueError("This CSV is missing assignment columns.")
     table = table[list(SCHEMA)].replace("", pd.NA).astype(SCHEMA)
@@ -285,6 +320,10 @@ def read_csv(content: bytes) -> pd.DataFrame:
         if dtype == "Int64" and (table[field].dropna() < 1).any():
             raise ValueError("Channels and event numbers must start at 1.")
     for index, row in enumerate(table.to_dict("records")):
+        if is_set(row["data_streams"]):
+            table.at[index, "data_streams"] = data_stream_assignments(
+                data_stream_references(row)
+            )["data_streams"]
         if is_set(row["timebase_references"]):
             settings = reference_assignments(timebase_references(row))
             for field, value in settings.items():

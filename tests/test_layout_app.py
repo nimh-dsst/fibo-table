@@ -111,7 +111,14 @@ def test_summary_status_defaults_and_colors_follow_saved_assignments(block, tabl
 def test_switching_summary_views_keeps_role_edits_and_all_recordings(block, table):
     app = app_for(block, table)
     widget(app.selectbox, "Experimental signal store").select("_465A").run()
-    for view in ("Signals", "Raw signals", "Modulating signals", "Timebases", "Status"):
+    for view in (
+        "Signals",
+        "Data Stream",
+        "Raw signals",
+        "Modulating signals",
+        "Timebases",
+        "Status",
+    ):
         widget(app.radio, "Summary view").set_value(view).run()
         assert widget(app.selectbox, "Experimental signal store").value == "_465A"
         display = next(e.value for e in app.dataframe if "Subject" in e.value.columns)

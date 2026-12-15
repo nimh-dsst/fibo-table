@@ -4,6 +4,8 @@ Use Playwright's Chromium or set FIBO_TABLE_BROWSER_EXECUTABLE to a local browse
 These checks start their own Streamlit server with a 1 MB per-file limit.
 """
 
+import csv
+import json
 import os
 import socket
 import subprocess
@@ -14,6 +16,7 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 import pytest
+from playwright.sync_api import TimeoutError as BrowserTimeout
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -79,7 +82,7 @@ def browser():
 
 
 @pytest.fixture
-def page(browser, app_url):
+def page(browser, app_url, tmp_path):
     page = browser.new_page(viewport={"width": 1440, "height": 1100})
     page.set_default_timeout(15000)
     # Observe the File objects actually submitted by the native upload transport.
@@ -107,11 +110,35 @@ def page(browser, app_url):
     page.goto(app_url, wait_until="networkidle")
     page.wait_for_function("Boolean(window.fiboTableUploadFilter)")
     yield page
+    page.screenshot(path=str(tmp_path / "browser-result.png"), full_page=True)
+    (tmp_path / "page-content.txt").write_text(page.locator("body").inner_text())
     page.close()
 
 
 def transfers(page):
     return {file["name"] for file in page.evaluate("window.metadataTransfers")}
+
+
+def commit_text(page, label, value):
+    field = page.get_by_role("textbox", name=label, exact=True)
+    field.fill(value)
+    field.press("Enter")
+
+
+def choose_option(page, label, value):
+    # A preceding widget's rerun can close a newly opened popup. Reopen it after
+    # that rerun, retrying only this reversible selection, never form submissions.
+    for attempt in range(3):
+        page.get_by_role("combobox", name=label, exact=True).click()
+        try:
+            page.get_by_role("option", name=value, exact=True).click(
+                force=True, timeout=1000
+            )
+            return
+        except BrowserTimeout:
+            if attempt == 2:
+                raise
+            page.keyboard.press("Escape")
 
 
 def test_directory_selection_filters_before_transfer_and_adds_tanks(page, tmp_path):
@@ -259,3 +286,96 @@ def test_metadata_size_errors_and_csv_restores_are_preserved(page, tmp_path):
         page.get_by_role("button", name="Import assignments", exact=True)
     ).to_be_enabled()
     assert transfers(page) == {"assignments.csv"}
+
+
+def test_assign_multiple_data_inputs_view_and_download(page, tmp_path):
+    tank = tmp_path / "InputsTank"
+    block = tank / "Block-260616-131252"
+    block.mkdir(parents=True)
+    (block / "StoresListing.txt").write_text(
+        LISTING
+        + "Object ID: Input - Data Input Stream\nStore ID: Inp_\nChannels: 3, 7\n"
+    )
+    page.locator(".st-key-tank_uploads input[type=file]").set_input_files(str(tank))
+    expect(page.get_by_text("Directories: InputsTank", exact=True)).to_be_visible()
+    page.get_by_role("textbox", name="Site ID", exact=True).fill("left")
+    page.get_by_role("button", name="Create row", exact=True).click()
+    expect(page.get_by_role("textbox", name="Site ID", exact=True)).to_have_value("")
+    page.get_by_text("Edit Existing", exact=True).click()
+    choose_option(page, "Experimental signal store", "Wav1")
+    page.get_by_text("Data streams", exact=True).click()
+    choose_option(page, "Data stream store", "Wav1")
+    expect(
+        page.get_by_role("combobox", name="Data stream channel", exact=True)
+    ).to_have_count(0)
+    expect(
+        page.get_by_role("spinbutton", name="Data stream channel", exact=True)
+    ).to_have_count(0)
+    for label, channel in (("opto_left", 3), ("opto_right", 7)):
+        commit_text(page, "Data stream label", label)
+        choose_option(page, "Data stream store", "Inp_")
+        choose_option(page, "Data stream channel", str(channel))
+        page.get_by_role("button", name="Add data stream", exact=True).click()
+        expect(
+            page.get_by_role("textbox", name="Data stream label", exact=True)
+        ).to_have_value("")
+    page.get_by_role("button", name="Save assignments", exact=True).click()
+    expect(page.get_by_text("Assignments saved.", exact=True)).to_be_visible()
+    page.get_by_text("Data Stream", exact=True).click()
+    expect(
+        page.get_by_text(
+            "One row per labeled data stream. Recordings without data streams "
+            "have blank input fields.",
+            exact=True,
+        )
+    ).to_be_visible()
+    with page.expect_download() as event:
+        page.get_by_role("button", name="Download assignments CSV", exact=True).click()
+    with Path(event.value.path()).open() as file:
+        saved = list(csv.DictReader(file))
+    assert len(saved) == 1
+    assert saved[0]["block_path"] == f"InputsTank/{block.name}"
+    assert json.loads(saved[0]["data_streams"]) == [
+        {"label": "opto_left", "store": "Inp_", "channel": 3},
+        {"label": "opto_right", "store": "Inp_", "channel": 7},
+    ]
+    assert saved[0]["assignment_status"] == "configured"
+    page.screenshot(path=str(tmp_path / "data-stream-view.png"), full_page=True)
+
+
+def test_3s_removal_requires_confirmation_and_keeps_other_sites(page, tmp_path):
+    tank = tmp_path / "RemoveTank"
+    block = tank / "Block-260616-131252"
+    block.mkdir(parents=True)
+    (block / "StoresListing.txt").write_text(LISTING)
+    page.locator(".st-key-tank_uploads input[type=file]").set_input_files(str(tank))
+    expect(page.get_by_text("Directories: RemoveTank", exact=True)).to_be_visible()
+    for site in ("left", "right"):
+        page.get_by_role("textbox", name="Site ID", exact=True).fill(site)
+        page.get_by_role("button", name="Create row", exact=True).click()
+        expect(page.get_by_role("textbox", name="Site ID", exact=True)).to_have_value(
+            ""
+        )
+    page.get_by_text("Remove row", exact=True).click()
+    expect(page.get_by_text("Remove 001 / right", exact=False)).to_be_visible()
+
+    def download_rows():
+        with page.expect_download() as event:
+            page.get_by_role(
+                "button", name="Download assignments CSV", exact=True
+            ).click()
+        with Path(event.value.path()).open() as file:
+            return list(csv.DictReader(file))
+
+    before = download_rows()
+    assert len(before) == 2
+    page.get_by_role("button", name="Confirm remove row", exact=True).click()
+    expect(page.get_by_text("Recording row removed.", exact=True)).to_be_visible()
+    expect(page.get_by_role("radio", name="New", exact=True)).to_be_checked()
+    expect(
+        page.get_by_role("button", name="Confirm remove row", exact=True)
+    ).to_have_count(0)
+    remaining = download_rows()
+    assert len(remaining) == 1
+    assert remaining[0]["site_id"] == "left"
+    assert remaining[0]["row_id"] == before[0]["row_id"]

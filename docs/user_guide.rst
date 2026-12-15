@@ -89,7 +89,8 @@ unique. Duplicate creation or an edit that would duplicate another row produces
 an error and preserves the saved table. Datetime comparisons use the saved value
 after precision truncation.
 
-Use the **New** / **Edit Existing** control inside 3S to choose the operation:
+Use the **New** / **Edit Existing** / **Remove row** radio buttons inside 3S to
+choose the operation:
 
 * **New** creates a separate row only when **Create row** is clicked. For a block
   with saved rows, it reuses the latest row's subject, session datetime, and
@@ -99,13 +100,31 @@ Use the **New** / **Edit Existing** control inside 3S to choose the operation:
   The selector shows subject, site, and session. Click **Update 3S** to save corrections.
   Its row ID, role assignments, and group membership are preserved, and other
   rows are unchanged. Without saved rows, switch back to **New**.
+* **Remove row** shows the selected row's block, subject, site, and session for
+  review, followed by **Confirm remove row**. No row is removed until that
+  confirmation button is clicked. Select a different **Recording row** to
+  change the target while staying in removal mode; switch to **New** or
+  **Edit Existing** to leave removal mode without removing anything.
+
+Confirmation removes exactly the selected row, including its saved roles, data
+inputs, timebases, and group membership, from the assignment table. Other rows
+sharing the block or group keep their IDs and assignments. Source recordings
+and discovered block metadata are retained. A group whose last member is
+removed remains available as a session preset and is absent from CSV exports
+until it has members again.
+
+After removal, 3S returns to **New**, clears the row selection, and resets the
+creation form to its usual defaults. The remaining rows are renumbered in the
+display without changing their IDs. Summary and new CSV downloads reflect the
+remaining table; previously downloaded CSV files are unchanged. With no saved
+rows in a block, removal mode shows a message and no confirmation button.
 
 Above 3S, **Existing recordings in Block-001** lists every saved subject, site,
 session datetime, and datetime precision for the selected block, including
 draft rows. The heading uses only the block folder name (``Block-001`` in this
 example). This read-only table updates after a row is created or its details
-are saved. In **Edit Existing**, the row selected by **Recording row** is
-highlighted in blue with bold text. **New** mode leaves all saved rows
+are saved. In **Edit Existing** or **Remove row**, the row selected by
+**Recording row** is highlighted in blue with bold text. **New** mode leaves all saved rows
 unhighlighted. A block without saved rows shows an empty-state message.
 
 After successful creation, the app stays in **New** and resets the form for
@@ -205,6 +224,49 @@ metadata is absent, enter the TDT channel number manually. Its availability
 remains a pending recording check. Channel numbers start at 1; Python array
 indices are a separate concern.
 
+.. _data-streams:
+
+Assign data streams
+-------------------
+
+Expand **Data streams** inside **Streams and Epocs (S&E)** to assign optional
+auxiliary inputs. Multiple inputs can belong to the same recording. Each input
+has a user-entered label, an exact stream store identifier, and a TDT channel.
+For example, label separate optogenetic inputs ``opto_left`` and ``opto_right``;
+other labels can describe a force sensor, temperature, or another input.
+
+Enter **Data stream label**, choose **Data stream store** and **Data stream
+channel**, then click **Add data stream**. Labels must be nonempty and distinct
+within the data-stream list, ignoring case and surrounding whitespace. Sources
+must be available continuous streams in the selected recording's block. An
+unknown store type requires confirmation in **Discovered stores**. Unknown
+channel metadata permits manual channel entry and remains a pending check.
+When the selected store has exactly one discovered channel, the app uses that
+channel automatically and hides **Data stream channel**. Its actual TDT channel
+identifier is retained, including identifiers other than 1. Stores with multiple
+channels keep the selector, and unknown channels keep manual entry.
+
+Select an **Added data stream** and use **Edit data stream**, **Update data
+stream**, or **Remove data stream** to maintain the list. **Cancel data stream
+edit** retains the previous list entry. Click **Save assignments**, **Save group
+assignments**, or **Add Group** to save the complete list. Editor settings that
+have not been added or updated are not included in that save. Removing every
+entry saves an empty list. Unsaved lists and editor values stay separate for
+each recording row.
+
+These general data inputs use TDT's continuous streams category. Each input
+keeps its own store and channel, with no assumed waveform values, threshold,
+pulse encoding, or sample rate. Assigning an optogenetic input does not classify
+it as a binary timebase or select a time-zero edge. Data inputs and timebases
+have independent lists and labels. This app saves metadata references; waveform
+loading, pulse detection, and transformation require a separate feature.
+
+The **Data Stream** Summary view shows one row per input, including its Label,
+Store, and Channel beside the recording's subject, site, and session. Recordings
+without inputs remain visible with blank input fields. Groups and CSVs preserve
+the full list. Earlier CSVs and existing session tables without the
+``data_streams`` column default to no inputs.
+
 .. _assignment-groups:
 
 Assignment groups
@@ -216,7 +278,7 @@ to one group. Group creation and reuse controls are within **Streams and Epocs (
 Create and apply a group
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-Choose the signal and timebase settings under **Streams and Epocs (S&E)**, enter a nonempty
+Choose the signal, data stream, and timebase settings under **Streams and Epocs (S&E)**, enter a nonempty
 **New group name**, and click **Add Group**. Names are unique without regard to
 case. This saves the current selections, including unsaved edits, as the group's
 template and links this recording automatically. No separate **Save assignments**
@@ -327,12 +389,14 @@ update the table. Invalid settings produce
 messages and leave the previously saved row intact. Changing a selector alone
 does not save the assignment. Save before switching blocks, rows, or modes.
 
-**Summary** provides five views of all saved recording rows:
+**Summary** provides six views of all saved recording rows:
 
 * **Status** (the default): Status, Subject, Site, Session, and Group. Group shows
   saved assignment membership and stays blank for ungrouped rows. **Draft** rows
   are yellow; **Complete** rows are green.
 * **Signals**: the 3S values plus experimental and isosbestic demodulated sources.
+* **Data Stream**: the 3S values plus each data input's Label, Store, and Channel.
+  Each input gets a separate row; recordings without inputs have blank fields.
 * **Raw signals**: the 3S values plus experimental and isosbestic raw sources.
 * **Modulating signals**: the 3S values plus experimental and isosbestic modulation sources.
 * **Timebases**: the 3S values plus each reference's label, type, store, channel

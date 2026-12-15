@@ -95,8 +95,9 @@ named **stores**, which may record different event types at different rates:
 A store name and a channel number are different identifiers. Preserve exact
 store names, including case and underscores. A stream assignment must identify
 both the store and its specific channel, even for a single-channel store.
-For experimental and isosbestic signals, hide the channel selector when discovery
-confirms exactly one channel and automatically use that channel (normally 1).
+For experimental and isosbestic signals and labeled data stream inputs, hide the
+channel selector when discovery confirms exactly one channel and automatically
+use that channel (normally 1).
 Preserve the discovered TDT channel identifier if it differs from 1. Keep selection for
 multichannel stores and manual entry when channel metadata is unknown.
 
@@ -131,6 +132,7 @@ in code, including `experimental`, `isosbestic`, and `modulating`.
 | `experimental_modulating_signal` | No | One stream/channel containing the experimental modulation signal |
 | `isosbestic_raw_signal` | No | One stream/channel containing the isosbestic signal before demodulation |
 | `isosbestic_modulating_signal` | No | One stream/channel containing the isosbestic modulation signal |
+| `data_streams` | No | Multiple labeled stream/channel inputs, such as optogenetic signals or other auxiliary continuous data |
 
 Table design rules:
 
@@ -143,7 +145,7 @@ Table design rules:
   subject, site, and session datetime on create, edit, CSV restore, and merge.
   Compare saved datetimes after applying precision. Reimporting metadata or
   selecting another timebase event must not create rows automatically.
-- Put a top-level **New** / **Edit Existing** mode control in Recording details.
+- Put a top-level **New** / **Edit Existing** / **Remove row** mode control in Recording details.
   New creates a distinct row only on **Create row**; Edit Existing selects a
   saved row and changes it only on **Update recording details**, preserving its
   ID, roles, and membership. After creating a row, remain in New and reset the
@@ -151,6 +153,13 @@ Table design rules:
   Keep form state separate by block, mode, and row. Default New to the block's
   latest saved subject/session/precision, leaving site blank; use detected
   defaults when no saved rows exist. Do not infer intent from field changes.
+- **Remove row** must identify the saved row by block, subject, site, and session
+  and require an explicit **Confirm remove row** button. Selecting that mode,
+  changing the selected row, or switching modes/blocks must not remove rows.
+  Confirmation targets the stable row ID and removes only that row's assignments
+  and membership, retaining shared block metadata, source recordings, other
+  rows, and session group presets. Reset to **New** and clear row selection after
+  removal; suppress assignment editing while removal is pending.
 - Require `subject_id`, `site_id`, and a `session_datetime` before creating a row.
   Prefill the editable subject ID from explicit `Subject`, `Subject ID`, or
   `Subject Name` metadata in that block's `StoresListing.txt`. Preserve text,
@@ -187,6 +196,15 @@ Table design rules:
   numbers starting at 1, matching the UI and CSV exports.
 - Optional roles are independent. Assigning an isosbestic raw or modulation
   signal must not make the demodulated isosbestic signal mandatory.
+- Allow multiple optional labeled data stream inputs per recording, using
+  existing TDT `streams` stores. Each needs an exact store and positive channel;
+  labels must be nonempty and unique within that collection ignoring case and
+  surrounding whitespace. Keep data-stream labels independent of timebases.
+  Persist the full list as scalar JSON in nullable `data_streams` cells, include
+  it in groups and CSVs, and default older tables to no inputs. Show every input
+  in a separate row in the **Data Stream** assignment-table view, retaining
+  recordings without inputs with blank fields. Do not infer waveform formats,
+  thresholds, or optogenetic pulse semantics from labels or store names.
 - Permit unfinished edits as visibly invalid drafts, but require an experimental
   signal and all applicable validation before treating a row as complete.
 

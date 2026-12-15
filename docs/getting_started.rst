@@ -98,6 +98,12 @@ After **Create row**, the form remains in **New** and resets for another site
 in the same block. To correct a saved row or assign its roles, select its
 **Recording row** explicitly.
 
+In **Streams and Epocs (S&E)**, expand **Data streams** to add auxiliary inputs
+such as optogenetic signals. Give each a distinct label, stream store, and
+channel, click **Add data stream** for each entry, then **Save assignments**.
+Choose **Data Stream** in Summary to review all inputs. See :ref:`data-streams`
+for editing, groups, validation, and CSV behavior.
+
 Build this documentation
 ------------------------
 

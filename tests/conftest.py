@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -17,6 +18,19 @@ def block():
             Store("Cam1", "epocs", onsets=(2.0, 7.0), offsets=(4.0, float("inf"))),
         ),
         "fixture",
+    )
+
+
+@pytest.fixture
+def data_block(block):
+    return replace(
+        block,
+        stores=(
+            *block.stores,
+            Store("Inp_", "streams", channels=(3, 7)),
+            Store("Aux_", "streams"),
+        ),
+        fingerprint="data-fixture",
     )
 
 

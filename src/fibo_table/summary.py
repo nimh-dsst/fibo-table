@@ -5,11 +5,19 @@ from __future__ import annotations
 import pandas as pd
 
 from fibo_table.assignments import is_set, validate
+from fibo_table.data_streams import data_stream_references
 from fibo_table.session import format_session_datetime
 from fibo_table.stores import Block
 from fibo_table.timebases import timebase_references
 
-SUMMARY_VIEWS = ("Status", "Signals", "Raw signals", "Modulating signals", "Timebases")
+SUMMARY_VIEWS = (
+    "Status",
+    "Signals",
+    "Data Stream",
+    "Raw signals",
+    "Modulating signals",
+    "Timebases",
+)
 SIGNAL_VIEWS = {
     "Signals": ("experimental_signal", "isosbestic_signal"),
     "Raw signals": ("experimental_raw_signal", "isosbestic_raw_signal"),
@@ -38,8 +46,8 @@ def summary_frame(
     """Project assignments without modifying their data or dropping draft rows.
 
     Status includes saved group membership, leaving ungrouped cells blank.
-    Signal cells include store and channel. Timebases use one row per reference,
-    retaining recordings with no references as a row with blank reference cells.
+    Signal cells include store and channel. Data Stream and Timebases use one row
+    per reference, retaining recordings without references with blank cells.
     The hidden index retains block path and row ID across every view.
     """
     if view not in SUMMARY_VIEWS:
@@ -50,6 +58,8 @@ def summary_frame(
         columns.append("Group")
     elif view in SIGNAL_VIEWS:
         columns += ["Experimental", "Isosbestic"]
+    elif view == "Data Stream":
+        columns += ["Label", "Store", "Channel"]
     else:
         columns += ["Label", "Type", "Store", "Channel", "Event", "Edge", "Trimming"]
     records, indices = [], []
@@ -79,6 +89,21 @@ def summary_frame(
                     "Experimental": _source(row, experimental),
                     "Isosbestic": _source(row, isosbestic),
                 }
+            ]
+        elif view == "Data Stream":
+            entries = [
+                {
+                    **base,
+                    **{
+                        label: stream.get(field)
+                        for label, field in (
+                            ("Label", "label"),
+                            ("Store", "store"),
+                            ("Channel", "channel"),
+                        )
+                    },
+                }
+                for stream in data_stream_references(row) or [{}]
             ]
         else:
             entries = [
