@@ -1,10 +1,48 @@
 from dataclasses import replace
 from datetime import datetime
+from struct import pack
 
 import pytest
+import tdt
 
 from fibo_table.assignments import create_row, empty_table
 from fibo_table.stores import Block, Store
+
+
+@pytest.fixture
+def paired_epoc_index():
+    """A TSQ with two epoc onset/offset pairs and no waveform dependencies."""
+    start = 1_700_000_000.0
+
+    def event(kind, name, seconds, buddy="\x00\x00\x00\x00"):
+        return pack(
+            "<iiiIddif",
+            10,
+            kind,
+            int.from_bytes(name.encode(), "little"),
+            int.from_bytes(buddy.encode(), "little"),
+            start + seconds,
+            1.0,
+            0,
+            0.0,
+        )
+
+    def marker(code, seconds):
+        return pack(
+            "<iiiIddif", 10, tdt.EVTYPE_MARK, code, 0, start + seconds, 0.0, 0, 0.0
+        )
+
+    return b"".join(
+        [
+            bytes(40),
+            marker(tdt.EVMARK_STARTBLOCK, 0),
+            event(tdt.EVTYPE_STRON, "Cam1", 2),
+            event(tdt.EVTYPE_STROFF, "Cam0", 4, "Cam1"),
+            event(tdt.EVTYPE_STRON, "Cam1", 7),
+            event(tdt.EVTYPE_STROFF, "Cam0", 9, "Cam1"),
+            marker(tdt.EVMARK_STOPBLOCK, 10),
+        ]
+    )
 
 
 @pytest.fixture

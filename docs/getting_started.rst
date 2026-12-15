@@ -86,6 +86,11 @@ preserves the tank name as well as the block name. If you prepare a metadata-onl
 copy, keep the original tank/block names and relative structure, including when
 restoring saved CSV assignments. The SDK reads the optional headers with
 ``tdt.read_block(headers=1)``; no ``.tev`` file is required for that read.
+Include the matching ``.tsq`` file to inspect epoc onsets and offsets. After
+creating a recording row, open **Streams and Epocs (S&E)** → **Timebases**,
+choose **Epoc**, and select **Timebase epoc store** to show **Epoc event times**.
+``StoresListing.txt`` alone cannot
+provide event timestamps; neither TEV nor SEV waveforms are needed for this view.
 
 In **Subject-Site-Session (3S)**, choose **New**. Before creating the first row for a
 block, review the subject ID prefilled from ``StoresListing.txt``
@@ -98,6 +103,13 @@ Creating the first saved row in a block opens it automatically in **Edit
 Existing**, with role assignment controls available immediately. Choose **New**
 to add another site. Later creations remain in **New** and reset the creation
 form; select those saved **Recording rows** explicitly to edit or assign them.
+
+For repeated configurations, create an assignment group from the first row's
+role selections. **Batch** then prepares the remaining uploaded blocks using
+detected subjects and sessions. A sole group and sole saved site are prefilled;
+review the table and click **Approve batch** to create assignments for CSV
+export. See :ref:`batch-automation` for multiple groups, extra subjects/sites,
+and compatibility checks.
 
 In **Streams and Epocs (S&E)**, expand **Data streams** to add auxiliary inputs
 such as optogenetic signals. Give each a distinct label, stream store, and

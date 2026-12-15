@@ -2,16 +2,92 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 import pandas as pd
 
 from fibo_table.assignments import (
     SCHEMA,
     assignment_values,
+    create_row,
+    empty_table,
     ensure_unique_recordings,
     group_definitions,
+    is_set,
+    update_assignments,
     validate,
 )
 from fibo_table.stores import Block
+
+
+def approve_batch_rows(
+    table: pd.DataFrame,
+    drafts: pd.DataFrame,
+    groups: dict[str, dict],
+    blocks: dict[str, Block],
+) -> tuple[pd.DataFrame, dict[str, list[str]], list[str]]:
+    """Save included batch rows with compatible groups, returning failures and IDs.
+
+    Each row is committed only after its recording identity and entire group
+    configuration pass validation against its own block. Failed rows preserve
+    their prior assignments and membership. Stable IDs make repeat approval
+    idempotent. Duplicate recording identities are rejected after precision is
+    applied. Group definitions and input DataFrames are never mutated.
+    """
+    result = table.copy()
+    failures: dict[str, list[str]] = {}
+    approved = []
+    if drafts["row_id"].duplicated().any():
+        raise ValueError("The batch contains duplicate row IDs.")
+    for draft in drafts.to_dict("records"):
+        if not is_set(draft.get("include")) or not draft["include"]:
+            continue
+        row_id = draft["row_id"]
+        try:
+            block = blocks.get(draft["block_path"])
+            if block is None:
+                raise ValueError("Upload this block's metadata to check compatibility.")
+            group = draft.get("assignment_group")
+            if not is_set(group) or group not in groups:
+                raise ValueError("Choose an available assignment group for this row.")
+            try:
+                session = datetime.fromisoformat(str(draft.get("session_datetime", "")))
+            except ValueError as error:
+                raise ValueError(
+                    "Enter a valid session date and time (ISO format)."
+                ) from error
+            recording = create_row(
+                empty_table(),
+                block,
+                str(draft["subject_id"]) if is_set(draft.get("subject_id")) else "",
+                str(draft["site_id"]) if is_set(draft.get("site_id")) else "",
+                session,
+                precision=draft.get("session_datetime_precision", "second"),
+            )
+            recording.loc[0, "row_id"] = row_id
+            # A saved row's source block is immutable; only its 3S values change.
+            existing = result[result["row_id"] == row_id]
+            if not existing.empty and existing.iloc[0].block_path != block.path:
+                raise ValueError("A saved recording cannot be moved to another block.")
+            candidate = pd.concat(
+                [result[result["row_id"] != row_id], recording], ignore_index=True
+            ).astype(SCHEMA)
+            ensure_unique_recordings(candidate)
+            candidate, errors = apply_assignment_group(
+                candidate, group, groups[group], [row_id], blocks
+            )
+            if errors:
+                failures[row_id] = errors[row_id]
+                continue
+            # Retain the position and identity of existing rows.
+            if not existing.empty:
+                values = candidate[candidate["row_id"] == row_id].iloc[0].to_dict()
+                candidate = update_assignments(result, row_id, values)
+            result = candidate
+            approved.append(row_id)
+        except ValueError as error:
+            failures[row_id] = [str(error)]
+    return result, failures, approved
 
 
 def apply_assignment_group(

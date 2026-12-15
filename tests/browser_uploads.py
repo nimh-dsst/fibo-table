@@ -455,3 +455,90 @@ def test_delete_linked_group_preserves_recording_and_assignments(page, tmp_path)
     before.pop("assignment_group")
     assert after == before
     expect(page.get_by_text("Delete group", exact=True)).to_have_count(0)
+
+
+def test_batch_prefills_uploaded_tanks_and_approves_for_export(page, tmp_path):
+    first = tmp_path / "BatchA" / "Block-260616-131252"
+    second = tmp_path / "BatchB" / "Block-260617-101530"
+    for block, subject in ((first, "001"), (second, "002")):
+        block.mkdir(parents=True)
+        (block / "StoresListing.txt").write_text(LISTING.replace("001", subject))
+    picker = page.locator(".st-key-tank_uploads input[type=file]")
+    picker.set_input_files(str(first.parent))
+    expect(page.get_by_text("Directories: BatchA", exact=True)).to_be_visible()
+    page.get_by_role("textbox", name="Site ID", exact=True).fill("left")
+    page.get_by_role("button", name="Create row", exact=True).click()
+    choose_option(page, "Experimental signal store", "Wav1")
+    page.get_by_role("textbox", name="New group name", exact=True).fill("Shared rig")
+    page.get_by_role("button", name="Add Group", exact=True).click()
+    expect(page.get_by_role("button", name="Approve batch", exact=True)).to_be_visible()
+    picker.set_input_files(str(second.parent))
+    expect(page.get_by_text("Directories: BatchA, BatchB", exact=True)).to_be_visible()
+    batch = page.get_by_test_id("stExpander").filter(
+        has=page.locator("summary").filter(has_text="Batch")
+    )
+    expect(batch.get_by_test_id("stDataFrame")).to_be_visible()
+    batch.screenshot(path=str(tmp_path / "batch-prefill.png"))
+    page.get_by_role("button", name="Approve batch", exact=True).click()
+    expect(page.get_by_text("Approved 2 recording(s).", exact=False)).to_be_visible()
+    with page.expect_download() as event:
+        page.get_by_role("button", name="Download assignments CSV", exact=True).click()
+    with Path(event.value.path()).open() as file:
+        rows = list(csv.DictReader(file))
+    assert [row["subject_id"] for row in rows] == ["001", "002"]
+    assert [row["site_id"] for row in rows] == ["left", "left"]
+    assert [row["assignment_group"] for row in rows] == ["Shared rig", "Shared rig"]
+    assert [row["session_datetime"] for row in rows] == [
+        "2026-06-16T13:12:52",
+        "2026-06-17T10:15:30",
+    ]
+    assert all(row["assignment_status"] == "configured" for row in rows)
+    expect(
+        page.get_by_role("button", name="Approve batch", exact=True)
+    ).to_be_disabled()
+
+
+def test_epoc_times_from_uploaded_index_without_waveforms(
+    page, tmp_path, paired_epoc_index
+):
+    tank = tmp_path / "EpocTank"
+    block = tank / "Block-260616-131252"
+    block.mkdir(parents=True)
+    (block / "StoresListing.txt").write_text(
+        "Subject : 001\nObject ID : Camera - Epoch Event Storage\nStore ID : Cam1\n"
+    )
+    (block / "Block.tsq").write_bytes(paired_epoc_index)
+    page.locator(".st-key-tank_uploads input[type=file]").set_input_files(str(tank))
+    expect(page.get_by_text("Directories: EpocTank", exact=True)).to_be_visible()
+    expect(
+        page.get_by_role("heading", name="Epoc event times", exact=True)
+    ).to_have_count(0)
+    page.get_by_role("textbox", name="Site ID", exact=True).fill("left")
+    page.get_by_role("button", name="Create row", exact=True).click()
+    page.locator("summary").filter(has_text="Timebases").click()
+    page.get_by_text("Epoc", exact=True).click()
+    expect(
+        page.get_by_role("heading", name="Epoc event times", exact=True)
+    ).to_have_count(0)
+    choose_option(page, "Timebase epoc store", "Cam1")
+    expect(
+        page.get_by_role("heading", name="Epoc event times", exact=True)
+    ).to_be_visible()
+    expect(
+        page.get_by_role("combobox", name="Timebase epoc store", exact=True)
+    ).to_have_value("Cam1")
+    timebases = (
+        page.get_by_test_id("stExpander")
+        .filter(has=page.locator("summary").filter(has_text="Timebases"))
+        .last
+    )
+    expect(timebases.get_by_test_id("stDataFrame")).to_have_count(1)
+    timebases.screenshot(path=str(tmp_path / "epoc-times.png"))
+    assert transfers(page) == {
+        f"EpocTank/{block.name}/StoresListing.txt",
+        f"EpocTank/{block.name}/Block.tsq",
+    }
+    page.get_by_text("Stream", exact=True).click()
+    expect(
+        page.get_by_role("heading", name="Epoc event times", exact=True)
+    ).to_have_count(0)

@@ -143,6 +143,31 @@ To delete a saved preset, expand **Delete group** under **Streams and Epocs
 their saved assignments. Both linked and unused groups can be deleted, including
 in **New** mode, without a selected recording row, or before uploading metadata.
 
+## Batch automation
+
+Creating an assignment group reveals **Batch**, with an editable row for every
+uploaded recording block, showing its tank and block paths. Saved rows retain
+their subject/site/session details; new blocks use the subject from
+`StoresListing.txt` and the session datetime parsed from the directory name.
+Missing values require manual entry. A single group is selected automatically,
+and a single site in the saved assignment table prefills new rows. With multiple
+groups, choose a group in each new row's **Assignment group** cell.
+
+For one subject per tank, a common site, and one group, simply review the
+prefilled table and click **Approve batch**, then download the assignment CSV.
+Approval creates recordings and applies each group's complete role settings.
+Existing rows retain their IDs. Each row is checked against its own block;
+invalid or incompatible rows are reported and retain their saved assignments.
+Successful rows become unchecked, and failed drafts stay editable for retry.
+
+Expand **Add Subject/Site to Block**, enter the number of additional subjects/sites,
+select **Blocks**, then click **Add rows**. This adds that many extra
+drafts to each selected block. Choices show the full tank/block path so you can
+select individual blocks within a tank. Edit their subjects or sites to make each
+block/subject/site/session combination unique before approval. Uncheck **Approve**
+to leave any row alone. Batch edits and expansion stay in the browser session;
+only approved assignments appear in Summary and CSV downloads.
+
 ## Data stream inputs
 
 Use **Data streams** in **Streams and Epocs (S&E)** for multiple labeled auxiliary
@@ -211,6 +236,14 @@ channel information remains a pending check. When a TSQ index
 is available, `tdt.read_block(headers=1)` confirms recorded store types, channel
 identifiers, and available epoc timestamps. An unreadable block or index produces
 a message without hiding other valid blocks.
+In **Streams and Epocs (S&E)** → **Timebases**, choose **Epoc** and select a
+**Timebase epoc store**. **Epoc event times** then displays that store's event
+onsets and offsets in seconds from block start. This
+uses the uploaded `.tsq` index, with optional `.Tbk` metadata; TEV and SEV files
+are not needed. `StoresListing.txt` alone cannot supply timestamps. Missing,
+non-finite, and open-ended edges are marked explicitly with blank time cells.
+For onset-only stores, the SDK can use the next onset as an interval's offset;
+this is not necessarily a separately recorded falling edge.
 The source recordings are never modified. Uploaded block paths are relative to
 the chosen directories, rather than absolute paths on the source computer.
 

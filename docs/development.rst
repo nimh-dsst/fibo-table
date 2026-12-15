@@ -23,6 +23,9 @@ Project layout
      - Read-only Status, signal, data stream, raw, modulation, and timebase views.
    * - ``src/fibo_table/stores.py``
      - Listing parsing, block discovery, and optional TDT header enrichment.
+   * - ``src/fibo_table/epocs.py``
+     - Read-only epoc event tables from uploaded index metadata, with explicit
+       statuses for missing, non-finite, and open-ended edges.
    * - ``src/fibo_table/assignments.py``
      - DataFrame schema, row updates, validation, and CSV I/O.
    * - ``src/fibo_table/timebases.py``
@@ -35,6 +38,11 @@ Project layout
      - Linked role templates, compatibility-checked batch updates, and CSV merging.
    * - ``src/fibo_table/group_ui.py``
      - Group controls within Streams and Epocs (S&E); batch membership and role-widget refresh.
+   * - ``src/fibo_table/batch.py``
+     - Batch recording draft defaults, reconciliation, and subject/site expansion.
+   * - ``src/fibo_table/batch_ui.py``
+     - Editable Batch review and approval; uses validated group operations in
+       ``groups.py`` to commit recordings to the assignment DataFrame.
    * - ``src/fibo_table/session.py``
      - Synapse directory datetime parsing and session precision handling.
    * - ``tests/``
@@ -82,7 +90,8 @@ Streamlit server):
 Alternatively, set ``FIBO_TABLE_BROWSER_EXECUTABLE`` to an installed Chrome or
 Chromium executable. These tests check the actual submitted files, directory
 selection and nested drops, adding tanks, metadata size errors, CSV uploads,
-assigning multiple data inputs, and confirming 3S row removal through the browser.
+assigning multiple data inputs, confirming 3S row removal, and approving
+prefilled batch assignments through the browser.
 
 Maintain the documentation
 --------------------------
@@ -295,3 +304,16 @@ event and edge, including multiple references to the same store:
    True
    >>> read_csv(export_csv(timed, {clocks.path: clocks})).equals(timed)
    True
+
+Inspect those same epoc intervals without waveform data or assignment changes:
+
+.. doctest::
+
+   >>> from fibo_table.epocs import epoc_event_frame
+   >>> events = epoc_event_frame(clocks.store("Cam1"))
+   >>> events.Event.tolist()
+   [1, 2]
+   >>> events["Onset (s)"].tolist()
+   [2.0, 7.0]
+   >>> events["Offset (s)"].tolist()
+   [4.0, 9.0]

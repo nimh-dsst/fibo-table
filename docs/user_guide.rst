@@ -47,6 +47,31 @@ types, channel identifiers, and available epoc timestamps. A listed store absent
 from successfully read headers is shown in the catalog but excluded from role
 choices. A failed header read leaves the parsed listing available with a message.
 
+Inspect epoc onset and offset times
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+With a saved recording row selected, open **Streams and Epocs (S&E)** →
+**Timebases**, choose **Epoc**, and select **Timebase epoc store**.
+**Epoc event times** appears for that selected store. Clearing the store or
+switching to **Stream** hides it. The read-only table shows each event's **Onset (s)** and
+**Offset (s)** in seconds from block start, before any timebase alignment.
+Event numbers start at 1, matching the reference-event selector in Timebases.
+Inspection does not change assignments or select a timebase event.
+
+Times come from the uploaded ``.tsq`` index, supplemented by optional ``.Tbk``
+metadata. TEV and SEV waveform files are not required or loaded.
+``StoresListing.txt`` alone supplies store discovery without event times;
+upload the matching index to see them. An index with no timestamps for a store
+shows a distinct empty-state message.
+
+Each edge has a status: **Available**, **Not available**, **Non-finite**, or
+**Open-ended** (positive infinite offset). Unusable edges have blank numeric
+cells and cannot be time-zero references. Unequal onset/offset counts preserve
+all events and identify the missing edge. No timestamp is invented to fill gaps.
+These are SDK-reported intervals: for onset-only stores, the SDK can use the
+next onset as an offset, which is not necessarily a separately recorded falling
+edge. Source metadata is retained unchanged.
+
 Create a recording row
 ----------------------
 
@@ -356,6 +381,65 @@ Old CSVs with no group column restore as independent rows. Groups without member
 are kept only in the current session; export a table with at least one member to
 retain a group in CSV. Subject/site and session values are never taken from a
 group's source row.
+
+.. _batch-automation:
+
+Batch automation
+----------------
+
+Once an assignment group exists, **Batch** appears below **Streams and Epocs
+(S&E)**. Its editable table covers every uploaded tank, showing each recording
+block separately with its full tank and block paths. Saved recordings are shown
+with their existing subject, site, session, precision, and group. A block with
+no saved recording receives one proposed row, using the subject from its
+``StoresListing.txt`` and the detected Synapse session datetime. Missing or
+conflicting subject metadata and invalid or missing datetimes need manual entry.
+Subject identifiers remain text, preserving leading zeros.
+
+When there is one group, it defaults on new and ungrouped rows. With multiple
+groups, click each new row's **Assignment group** cell and choose its preset;
+existing memberships remain selected. If another group is created while drafts
+are pending, the previously automatic choice is cleared on unsaved rows.
+When the saved assignment table contains one distinct site, that site prefills
+new batch rows. Otherwise enter the site per row. Saved values take precedence
+over detected defaults. Batch session cells accept local ISO values such as
+``2026-06-16T13:12:52``; **Datetime precision** is applied during approval without
+timezone conversion.
+
+For one subject per tank, a common site, and one group, review the automatically
+filled rows and click **Approve batch**. Each checked row receives the group's
+complete signals, data inputs, and timebase settings. Approved recordings appear
+immediately in Summary and **Download assignments CSV**. Existing rows retain
+their IDs, and approving them again updates those same rows. Changed groups
+link the selected recording to the newly chosen preset.
+
+Approval validates each recording against its own block, including store types,
+channels, and timebase settings. It rejects missing recording details, missing
+group choices, and duplicate block/subject/site/session combinations after
+precision truncation. Compatible rows are saved; failed rows are reported by
+tank, block, subject, site, and session and retain their previous assignments
+and membership. Successful rows become unchecked. Correct failed drafts and
+approve again; unchecked rows are left alone. Metadata-only pending checks
+remain pending, including binary waveform values and transitions.
+
+Add subjects or sites
+~~~~~~~~~~~~~~~~~~~~~
+
+Expand **Add Subject/Site to Block** within Batch. Enter **Number of additional
+subjects/sites per block**, select **Blocks**, and click **Add rows**.
+The count is a positive integer number of extra rows, added to each selected
+recording block. Choices show full tank/block paths, so blocks in the same tank
+can be selected independently. Unselected blocks keep their current rows. Added drafts reuse
+saved subject/session defaults when available, otherwise detected values,
+and the sole group/site defaults described above.
+
+Edit the added subjects or sites to distinguish the rows before approval.
+Adding rows, changing cells, or switching blocks never saves these drafts to
+the assignment table. Pending edits survive normal reruns, switching blocks,
+and adding more uploaded tanks. Deleted groups disappear from Batch choices;
+deleting the final group hides Batch. Unapproved batch drafts are session-only
+and are absent from CSV exports. Download the approved assignment table to
+retain results across browser sessions and server restarts.
 
 Configure timebases
 -------------------

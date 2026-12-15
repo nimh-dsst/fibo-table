@@ -23,11 +23,13 @@ from fibo_table.assignments import (
     update_assignments,
     validate,
 )
+from fibo_table.batch_ui import batch_controls
 from fibo_table.data_streams import (
     data_stream_assignments,
     data_stream_references,
     validate_data_streams,
 )
+from fibo_table.epocs import epoc_event_frame
 from fibo_table.group_ui import (
     assignment_group_controls,
     assignment_group_deletion_controls,
@@ -46,7 +48,13 @@ from fibo_table.session import (
     format_session_datetime,
     parse_synapse_datetime,
 )
-from fibo_table.stores import STORE_TYPES, Block, discover_blocks, is_discovery_file
+from fibo_table.stores import (
+    STORE_TYPES,
+    Block,
+    Store,
+    discover_blocks,
+    is_discovery_file,
+)
 from fibo_table.summary import SUMMARY_VIEWS, summary_frame
 from fibo_table.timebases import (
     reference_assignments,
@@ -182,6 +190,36 @@ def show_catalog(block: Block) -> Block:
                 st.session_state.blocks[block.path] = block
                 st.rerun()
     return block
+
+
+def show_epoc_events(store: Store) -> None:
+    """Show uploaded timestamps for the selected epoc timebase source."""
+    st.subheader("Epoc event times")
+    events = epoc_event_frame(store)
+    if events.empty:
+        if store.onsets is None or store.offsets is None:
+            st.info(
+                "Upload this block's .tsq index and optional .Tbk metadata "
+                "to display event times. StoresListing.txt alone does not "
+                "contain event timestamps. TEV and SEV files are not needed."
+            )
+        else:
+            st.info(
+                "No event timestamps were found in the uploaded index for this store."
+            )
+        return
+    st.dataframe(events, hide_index=True, width="stretch")
+    st.caption(
+        "Times are seconds from block start, before timebase alignment. "
+        "Event numbers match the timebase reference-event selector. "
+        "Missing, non-finite, and open-ended edges have blank times and cannot "
+        "be used as references."
+    )
+    st.caption(
+        "These are the TDT SDK's event intervals. For onset-only stores, an offset "
+        "can mark the next onset rather than a separately recorded falling edge. "
+        "No TEV or SEV waveform data is loaded."
+    )
 
 
 def recording_selection(block: Block) -> dict | None:
@@ -653,6 +691,8 @@ def timebase_controls(block: Block, row: dict) -> dict:
                 else _retained_widget_value(key, _value(draft, "timebase_epoc_store"))
             )
             values = {"timebase_epoc_store": name}
+            if visible and name is not None:
+                show_epoc_events(block.store(name))
         else:
             values = stream_reference(
                 block, draft, role, "Timebase stream", visible=visible
@@ -1091,4 +1131,5 @@ def main() -> None:
                 "streams and epocs."
             )
         assignment_group_deletion_controls()
+    batch_controls()
     assignment_table()

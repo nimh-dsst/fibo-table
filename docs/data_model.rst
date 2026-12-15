@@ -87,7 +87,8 @@ nullable dtypes. Text fields use ``string`` and channel/event fields use
        ``block_path`` and use the same discovered metadata.
    * - ``subject_id``, ``site_id``
      - Editable text identifiers. Subject ID defaults from the block's listing;
-       site ID is entered manually. Saved values take precedence over detection.
+       Batch can default site ID from the sole saved site. Saved values take
+       precedence over detection.
    * - ``session_datetime``
      - ISO-formatted session date/time, including seconds, without automatic
        timezone conversion. Components smaller than the selected precision are
@@ -200,6 +201,29 @@ the precision must be valid and the timestamp must agree with it. Dates are
 always serialized with seconds, while the separate precision field distinguishes
 a coarse session date from an exact midnight recording time. See
 :ref:`session-datetime` for automatic directory parsing and examples.
+
+Batch draft state
+-----------------
+
+Batch maintains a separate review DataFrame containing recording identity,
+group choice, and an ``include`` checkbox. New drafts receive stable row IDs;
+saved recordings keep their existing IDs. The assignment DataFrame remains
+authoritative. Only **Approve batch** commits checked, valid rows and their
+group configurations. No new CSV columns are introduced.
+
+Approval normalizes session precision before checking recording uniqueness.
+Each row is validated independently; failed rows preserve their saved values,
+roles, and membership, while successful rows are committed and unchecked in
+the review table. Repeated approval targets existing rows by ID. Full data
+input and timebase collections are copied from the selected group. Group
+definitions remain unchanged by approval.
+
+Pending drafts and row expansion are session-only. They are not included in
+Summary or assignment CSVs. Saved recording changes refresh batch cells that
+have no pending edit. Removed saved rows disappear from the review table, and
+new metadata adds blocks without duplicating existing drafts. If a block has
+no saved or pending rows, it receives one fresh proposal. These proposals never
+create saved recordings automatically. See :ref:`batch-automation`.
 
 Timebase contract
 -----------------

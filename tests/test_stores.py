@@ -237,3 +237,12 @@ def test_real_sdk_reads_synthetic_index_without_waveforms():
     assert stores[0].rate == 1017.25
     assert stores[1].kind == "epocs"
     assert stores[1].onsets[0] == pytest.approx(2, abs=0.0001)
+    assert stores[1].offsets == (float("inf"),)
+
+
+def test_real_sdk_reads_paired_epoc_onsets_and_offsets_without_waveforms(
+    paired_epoc_index,
+):
+    stores = enrich_headers((Store("Cam1", "epocs"),), {"Block.tsq": paired_epoc_index})
+    assert stores[0].onsets == pytest.approx((2.0, 7.0), abs=0.0001)
+    assert stores[0].offsets == pytest.approx((4.0, 9.0), abs=0.0001)

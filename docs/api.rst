@@ -19,6 +19,19 @@ Its optional ``subject_id`` supplies the editable default parsed from the listin
    :members: Store, Block, is_discovery_file, parse_listing, parse_subject_id, discover_blocks, enrich_headers, upload_path
    :undoc-members:
 
+Epoc event inspection
+---------------------
+
+``epoc_event_frame`` presents discovered epoc timestamps without loading samples
+or changing metadata. Event numbers are one-based, finite timestamps use
+block-relative seconds, and each edge has an explicit availability status.
+Missing and non-finite numeric cells remain null; positive infinite offsets
+are marked open-ended. The table reflects SDK intervals, including next-onset
+offsets for onset-only stores.
+
+.. automodule:: fibo_table.epocs
+   :members: epoc_event_frame
+
 Session datetimes
 -----------------
 
@@ -73,7 +86,22 @@ every member while preserving its saved role settings. It also supports unused
 groups and needs no source metadata. The UI requires confirmation separately.
 
 .. automodule:: fibo_table.groups
-   :members: create_assignment_group, apply_assignment_group, update_assignment_group, unlink_assignment_group, delete_assignment_group, merge_grouped_assignments
+   :members: create_assignment_group, apply_assignment_group, update_assignment_group, unlink_assignment_group, delete_assignment_group, merge_grouped_assignments, approve_batch_rows
+
+Batch recording drafts
+----------------------
+
+``reconcile_batch_rows`` prepares an editable recording review table without
+changing saved assignments. It retains stable IDs and pending edits while
+adding new blocks and refreshing unchanged saved details. ``expand_batch_rows``
+adds a positive integer number of drafts per selected recording block, using
+full block paths to distinguish blocks within and across tanks.
+``approve_batch_rows`` in :mod:`fibo_table.groups` returns the saved table,
+errors keyed by draft row ID, and approved row IDs. Each included row is saved
+only after its recording identity and full group configuration pass validation.
+
+.. automodule:: fibo_table.batch
+   :members: single_site, reconcile_batch_rows, expand_batch_rows
 
 Timebase collections
 --------------------
