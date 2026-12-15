@@ -17,6 +17,68 @@ Open the local URL printed by Streamlit, usually ``http://localhost:8501``.
 The ``.python-version`` file selects Python 3.12, and ``uv.lock`` records the
 resolved dependencies. The core packages are Streamlit, pandas, and ``tdt``.
 
+Publish to Posit Connect
+------------------------
+
+The repository includes ``manifest.json`` for
+`Posit Connect publishing <https://docs.posit.co/connect/user/manifest/>`_. It
+specifies the ``python-streamlit`` app mode, ``app.py`` entry point, and Python
+3.12. The Connect server must have a compatible Python 3.12 installation and
+access to the Python package repository used for environment restoration.
+
+``requirements.txt`` is generated from ``uv.lock`` with runtime dependencies
+only. Its ``.`` entry installs the local ``fibo-table`` package from
+``pyproject.toml`` and ``src/``; source package builds must be enabled on Connect.
+The deployment also includes the browser upload filter and
+``.streamlit/config.toml``, preserving the configured upload limit. Development
+tools, generated documentation, and the reference PDF are outside the bundle.
+
+For a `Git-backed deployment <https://docs.posit.co/connect/user/git-backed/>`_,
+commit the manifest, requirements, and bundled source files, push the branch,
+then import the repository in Connect. Select that branch and the repository
+root as the content directory containing ``manifest.json``.
+
+Alternatively, with a server nickname and credentials already configured in
+``rsconnect-python``, publish from the repository root:
+
+.. code-block:: console
+
+   uv tool run --from rsconnect-python rsconnect deploy manifest --name YOUR_SERVER manifest.json
+
+Replace ``YOUR_SERVER`` with the configured server nickname. The publishing CLI
+runs as an isolated uv tool; it is not an application dependency.
+
+Regenerate deployment files
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+After changing dependencies or any bundled file, regenerate both deployment
+files from the repository root:
+
+.. code-block:: console
+
+   uv sync
+   uv export --frozen --no-dev --no-editable --no-hashes \
+       --no-annotate --no-header --output-file requirements.txt
+   uv tool run --from rsconnect-python rsconnect write-manifest streamlit \
+       --overwrite --entrypoint app.py --python .venv/bin/python \
+       --exclude '**' . app.py .python-version .streamlit/config.toml \
+       pyproject.toml README.md LICENSE requirements.txt \
+       src/fibo_table/*.py src/fibo_table/*.html
+
+The export keeps ``pyproject.toml`` and ``uv.lock`` authoritative for dependency
+management and excludes development and documentation groups. The manifest
+command excludes other files, then explicitly includes the application sources,
+HTML resource, package metadata, configuration, and runtime requirements.
+Include additional runtime files here if the package gains new resources or
+subdirectories. The manifest records checksums, so rerun it after editing a
+bundled file, including ``README.md`` or ``.streamlit/config.toml``. Commit the
+updated ``requirements.txt`` and ``manifest.json`` with those changes.
+
+Recording paths must be accessible to the Connect server for direct disk reads.
+Browser directory uploads transfer metadata only and do not mount local tanks
+on Connect. Assignments remain in the Streamlit session; download the CSV to
+retain work across sessions and server restarts.
+
 .. _upload-size-limit:
 
 Upload size limit

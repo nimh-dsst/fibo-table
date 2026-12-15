@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "locale": "C.UTF-8",
+  "metadata": {
+    "appmode": "python-streamlit",
+    "entrypoint": "app.py"
+  },
+  "python": {
+    "version": "3.12.15",
+    "package_manager": {
+      "name": "pip",
+      "version": "",
+      "package_file": "requirements.txt"
+    }
+  },
+  "environment": {
+    "python": {
+      "requires": "~=3.12.0"
+    }
+  },
+  "files": {
+    "requirements.txt": {
+      "checksum": "e2269cdbad04fa8ae70cbb76347f3da8"
+    },
+    ".python-version": {
+      "checksum": "61939823fbcc7e8de3b61ab105331baf"
+    },
+    ".streamlit/config.toml": {
+      "checksum": "acac91a3cc3742f7d1ca7e1855e4c3ea"
+    },
+    "LICENSE": {
+      "checksum": "65d3616852dbf7b1a6d4b53b00626032"
+    },
+    "README.md": {
+      "checksum": "e91acae52f1c527c9e8d4cd0ee69123e"
+    },
+    "app.py": {
+      "checksum": "aa26fabc5592a4a29209c23dc009a198"
+    },
+    "pyproject.toml": {
+      "checksum": "d717dccfbd90afba5c39eef87d0d6a65"
+    },
+    "src/fibo_table/__init__.py": {
+      "checksum": "80ddeff8a42a39d4ccccef6623ac6158"
+    },
+    "src/fibo_table/assignments.py": {
+      "checksum": "ae5d57807488b88727904ef8274dfa68"
+    },
+    "src/fibo_table/batch.py": {
+      "checksum": "0b9929ec07fd69cab7862b66efb253ef"
+    },
+    "src/fibo_table/batch_ui.py": {
+      "checksum": "4a025ee2f88b2f9b6babf1d1a0ee5c35"
+    },
+    "src/fibo_table/data_streams.py": {
+      "checksum": "3aa8861dc27afb353ccd04e803c3b643"
+    },
+    "src/fibo_table/epocs.py": {
+      "checksum": "91c5c48b761a0752cbb09909b2cce1d0"
+    },
+    "src/fibo_table/group_ui.py": {
+      "checksum": "766cbe38657cea7a0607d3e645ba181b"
+    },
+    "src/fibo_table/groups.py": {
+      "checksum": "ea59c6fa3fe5b0c278d0d5dd423eaba8"
+    },
+    "src/fibo_table/metadata_upload_filter.html": {
+      "checksum": "28d7c924fb45892898da35a38babb249"
+    },
+    "src/fibo_table/session.py": {
+      "checksum": "d9663b1208566da509d8d2f5d091fbb7"
+    },
+    "src/fibo_table/stores.py": {
+      "checksum": "d1ca62a3047a7858bf38700468ab5567"
+    },
+    "src/fibo_table/summary.py": {
+      "checksum": "d11f7e00d1d9ac36709968179b2db0e6"
+    },
+    "src/fibo_table/timebases.py": {
+      "checksum": "093251ee9f7276d5f68c0466257207bd"
+    },
+    "src/fibo_table/ui.py": {
+      "checksum": "dc4e2fc1acbbea7e9694ec1e74006cbd"
+    }
+  }
+}

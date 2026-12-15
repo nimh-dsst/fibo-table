@@ -16,6 +16,25 @@ uv run streamlit run app.py
 Open the local URL printed by Streamlit, usually `http://localhost:8501`.
 The project uses Python 3.12 or newer; uv uses the version in `.python-version`.
 
+## Publish to Posit Connect
+
+Use [manifest.json](manifest.json) for a Git-backed deployment from the repository
+root, or publish it with a configured Posit Connect server nickname:
+
+```sh
+uv tool run --from rsconnect-python rsconnect deploy manifest --name YOUR_SERVER manifest.json
+```
+
+The manifest selects `app.py` as a Streamlit app and Python 3.12. Its
+[requirements.txt](requirements.txt) exports the locked runtime dependencies and
+installs the local `fibo-table` package, including its browser upload filter.
+The bundle includes `.streamlit/config.toml` so the upload limit applies on Connect.
+
+Regenerate the requirements and manifest after changing dependencies or any
+bundled file, including this README. See the
+[publishing guide](docs/getting_started.rst#publish-to-posit-connect) for the
+commands, Git deployment setup, and server requirements.
+
 ## Upload size limit
 
 Set `server.maxUploadSize` in [.streamlit/config.toml](.streamlit/config.toml).
