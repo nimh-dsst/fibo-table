@@ -53,17 +53,21 @@ def test_controls_are_in_requested_order_and_existing_title_uses_folder(block, t
 def test_empty_block_hides_row_selector_and_new_mode_can_open_a_saved_row(block, table):
     app = app_for(block, empty_table())
     assert not any(element.label == "Recording row" for element in app.selectbox)
-    assert not any(
-        element.label == "Streams and Epocs (S&E)" for element in app.expander
-    )
+    assert widget(app.expander, "Streams and Epocs (S&E)").proto.expanded
+    assert any("Create a row in Subject-Site-Session" in e.value for e in app.info)
+    assert not any(e.label == "Experimental signal store" for e in app.selectbox)
     assert widget(app.expander, "Subject-Site-Session (3S)").proto.expanded
 
     app = app_for(block, table)
     widget(app.radio, "3S mode").set_value("New").run()
     assert widget(app.selectbox, "Recording row").value is None
+    assert widget(app.expander, "Streams and Epocs (S&E)")
+    assert any("Choose a saved Recording row above" in e.value for e in app.info)
+    assert not any(e.label == "Experimental signal store" for e in app.selectbox)
     assert not existing_table(app).proto.arrow_data.styler.styles
     widget(app.selectbox, "Recording row").select(table.iloc[0].row_id).run()
     assert widget(app.radio, "3S mode").value == "Edit Existing"
+    assert widget(app.selectbox, "Experimental signal store")
     assert (
         "background-color: #dbeafe"
         in existing_table(app).proto.arrow_data.styler.styles
@@ -85,7 +89,14 @@ def test_summary_status_defaults_and_colors_follow_saved_assignments(block, tabl
     app = app_for(block, table)
     assert widget(app.radio, "Summary view").value == "Status"
     element = next(e for e in app.dataframe if "Status" in e.value.columns)
-    assert element.value.columns.tolist() == ["Status", "Subject", "Site", "Session"]
+    assert element.value.columns.tolist() == [
+        "Status",
+        "Subject",
+        "Site",
+        "Session",
+        "Group",
+    ]
+    assert element.value.Group.isna().all()
     assert element.value.Status.tolist() == ["Complete", "Draft"]
     assert "background-color: #fef3c7" in element.proto.arrow_data.styler.styles
     assert "background-color: #dcfce7" in element.proto.arrow_data.styler.styles

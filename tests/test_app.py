@@ -30,7 +30,9 @@ def test_empty_page_has_directory_uploader_and_no_exceptions():
     assert app.title[0].value == "fibo-table"
     uploader = app.get("file_uploader")[0]
     assert uploader.proto.accept_directory
-    assert not uploader.proto.type  # Complete tank folders may contain any extension.
+    assert set(uploader.proto.type) == {".txt", ".tsq", ".tbk", ".tnt"}
+    assert widget(app.expander, "Streams and Epocs (S&E)").proto.expanded
+    assert any("Choose a tank directory above" in e.value for e in app.info)
 
 
 def test_directory_discovery_skips_extra_payloads_and_survives_reruns(monkeypatch):
@@ -132,6 +134,9 @@ def test_create_assign_edit_and_switch_blocks(block):
     row_id = app.session_state["assignments"].iloc[0].row_id
     assert widget(app.radio, "3S mode").value == "New"
     assert widget(app.text_input, "Site ID").value == ""
+    assert widget(app.expander, "Streams and Epocs (S&E)")
+    assert any("Choose a saved Recording row above" in e.value for e in app.info)
+    assert not any(e.label == "Experimental signal store" for e in app.selectbox)
     widget(app.selectbox, "Recording row").select(row_id).run()
     widget(app.selectbox, "Experimental signal store").select("_465A").run()
     widget(app.selectbox, "Experimental signal channel").select(3).run()

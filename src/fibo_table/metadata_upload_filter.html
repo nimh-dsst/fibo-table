@@ -1,0 +1,97 @@
+<script>
+(() => {
+    // Filter before Streamlit sees files: its type filter reports every excluded
+    // tank file as an error, and cannot match StoresListing.txt by exact name.
+    window.fiboTableUploadFilter?.abort();
+    const controller = new AbortController();
+    window.fiboTableUploadFilter = controller;
+    const options = {capture: true, signal: controller.signal};
+    const scope = ".st-key-tank_uploads";
+    const forwarded = Symbol.for("fibo-table.metadata-drop");
+    const isMetadata = name => {
+        const basename = name.replaceAll("\\", "/").split("/").pop().toLowerCase();
+        return basename === "storeslisting.txt" || /\.(tsq|tbk|tnt)$/.test(basename);
+    };
+    const select = files => {
+        const selection = new DataTransfer();
+        for (const file of files) {
+            if (isMetadata(file.name)) selection.items.add(file);
+        }
+        return selection;
+    };
+    const reportError = () => {
+        const uploader = document.querySelector(scope);
+        if (!uploader) return;
+        let message = uploader.querySelector(".metadata-upload-error");
+        if (!message) {
+            message = document.createElement("p");
+            message.className = "metadata-upload-error";
+            message.setAttribute("role", "alert");
+            uploader.append(message);
+        }
+        message.textContent = "Could not read the selected metadata files. Try choosing the directory again.";
+    };
+
+    document.addEventListener("change", event => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) ||
+            !input.matches(`${scope} input[type=file]`)) return;
+        try {
+            input.files = select(input.files).files;
+            document.querySelector(`${scope} .metadata-upload-error`)?.remove();
+        } catch (error) {
+            console.error("Metadata selection failed", error);
+            event.stopImmediatePropagation();
+            reportError();
+        }
+    }, options);
+
+    // Directory drops need enumeration before filtering. Obtain File objects
+    // only for metadata, retaining relative paths without reading file contents.
+    const walk = async (entry, parent = "") => {
+        const path = parent + entry.name;
+        if (entry.isFile) {
+            if (!isMetadata(entry.name)) return [];
+            const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+            Object.defineProperty(file, "webkitRelativePath", {value: path});
+            return [file];
+        }
+        if (!entry.isDirectory) return [];
+        const reader = entry.createReader();
+        const children = [];
+        while (true) {
+            const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+            if (!batch.length) break;
+            children.push(...batch);
+        }
+        return (await Promise.all(children.map(child => walk(child, path + "/")))).flat();
+    };
+    document.addEventListener("drop", event => {
+        if (event[forwarded] || !(event.target instanceof Element)) return;
+        const dropzone = event.target.closest(`${scope} [data-testid=stFileUploaderDropzone]`);
+        if (!dropzone || !event.dataTransfer) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        try {
+            const items = Array.from(event.dataTransfer.items);
+            const reads = items.filter(item => item.kind === "file").map(item => {
+                const entry = item.webkitGetAsEntry?.();
+                if (entry) return walk(entry);
+                const file = item.getAsFile();
+                return file && isMetadata(file.name) ? [file] : [];
+            });
+            Promise.all(reads).then(groups => {
+                const replay = new DragEvent("drop", {
+                    bubbles: true, cancelable: true, dataTransfer: select(groups.flat()),
+                });
+                replay[forwarded] = true;
+                document.querySelector(`${scope} .metadata-upload-error`)?.remove();
+                const target = document.querySelector(`${scope} [data-testid=stFileUploaderDropzone]`);
+                target?.dispatchEvent(replay);
+            }).catch(reportError);
+        } catch {
+            reportError();
+        }
+    }, options);
+})();
+</script>

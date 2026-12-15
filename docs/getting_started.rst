@@ -74,12 +74,18 @@ files supply additional channel and epoc metadata. You can choose an individual
 block directory instead of its parent tank, or add several directories through
 the uploader.
 
-The browser accepts all file extensions and uploads the entire selected
-directory, including ``.Tdx``, ``.tev``, ``.tin``, and ``.sev`` files. Discovery
-reads only ``StoresListing.txt`` and optional ``.tsq``, ``.Tbk``, and ``.tnt``
-metadata. Other uploaded file contents are skipped. The app uses relative upload
-paths to identify blocks; selecting whole tanks preserves the tank name as well
-as the block name.
+Select or drop the original directory without removing its large files. Before
+transfer, the browser keeps only ``StoresListing.txt`` and optional ``.tsq``,
+``.Tbk``, and ``.tnt`` metadata, matching names without regard to case. Waveforms
+(``.tev``, ``.sev``), videos, unrelated text files, and other contents stay on
+your computer and do not count toward the upload size limit. Metadata files
+still inherit the configured per-file limit.
+
+The app uses relative upload paths to identify blocks; selecting whole tanks
+preserves the tank name as well as the block name. If you prepare a metadata-only
+copy, keep the original tank/block names and relative structure, including when
+restoring saved CSV assignments. The SDK reads the optional headers with
+``tdt.read_block(headers=1)``; no ``.tev`` file is required for that read.
 
 In **Subject-Site-Session (3S)**, choose **New**. Before creating the first row for a
 block, review the subject ID prefilled from ``StoresListing.txt``

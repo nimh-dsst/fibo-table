@@ -37,6 +37,7 @@ def summary_frame(
 ) -> pd.DataFrame:
     """Project assignments without modifying their data or dropping draft rows.
 
+    Status includes saved group membership, leaving ungrouped cells blank.
     Signal cells include store and channel. Timebases use one row per reference,
     retaining recordings with no references as a row with blank reference cells.
     The hidden index retains block path and row ID across every view.
@@ -46,6 +47,7 @@ def summary_frame(
     columns = ["Subject", "Site", "Session"]
     if view == "Status":
         columns.insert(0, "Status")
+        columns.append("Group")
     elif view in SIGNAL_VIEWS:
         columns += ["Experimental", "Isosbestic"]
     else:
@@ -62,7 +64,13 @@ def summary_frame(
         if view == "Status":
             block = blocks.get(row["block_path"])
             errors, _ = validate(row, block) if block else (["Source not uploaded"], [])
-            entries = [{**base, "Status": "Draft" if errors else "Complete"}]
+            entries = [
+                {
+                    **base,
+                    "Status": "Draft" if errors else "Complete",
+                    "Group": row.get("assignment_group", pd.NA),
+                }
+            ]
         elif view in SIGNAL_VIEWS:
             experimental, isosbestic = SIGNAL_VIEWS[view]
             entries = [

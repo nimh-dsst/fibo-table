@@ -36,6 +36,8 @@ the environment-variable override.
 
 1. Choose a TDT tank directory, or a block directory containing
    `StoresListing.txt`. You can add multiple directories with the upload widget.
+   Only `StoresListing.txt` and optional `.tsq`, `.Tbk`, and `.tnt` metadata
+   are transferred; large `.tev` and `.sev` files stay on your computer.
    The upload summary shows each parent directory name once.
 2. Select a discovered recording block. **Recording row** appears directly below
    it when saved rows exist. **Discovered stores** is collapsed by default;
@@ -47,7 +49,9 @@ the environment-variable override.
    subject or session values manually; all detected values remain editable.
    The form stays in **New** and resets for another entry. Select a saved
    **Recording row** when ready to assign its roles.
-4. Expand **Streams and Epocs (S&E)** and check the subject, site, and session
+4. **Streams and Epocs (S&E)** stays visible throughout the workflow. Select a
+   saved **Recording row** above to open its assignment controls; otherwise the
+   section shows the next step. Check the subject, site, and session
    metrics. The session uses the saved datetime precision. Choose the experimental signal store.
    A store with one known channel uses it
    automatically; otherwise choose or enter the channel. **Isosbestic signal
@@ -85,7 +89,8 @@ sessions or server restarts.
 
 ## Summary views
 
-**Summary** defaults to **Status**, showing Status, Subject, Site, and Session.
+**Summary** defaults to **Status**, showing Status, Subject, Site, Session, and
+Group. Group shows saved assignment membership and stays blank for ungrouped rows.
 Draft rows are yellow; complete rows are green. Switch to **Signals** for
 experimental and isosbestic sources, **Raw signals**, **Modulating signals**, or
 **Timebases**. Each view keeps the subject, site, and session; signal cells show
@@ -157,10 +162,14 @@ type. Ambiguous entries remain visible for the user to classify; scientific
 roles are always chosen by the user. Channel lists and counts are used when
 present. When channel metadata is absent, enter the channel number manually.
 
-The directory uploader accepts all file extensions, including `.Tdx`, `.tev`,
-and `.tin`, so complete tank folders can be selected. All selected files are
-uploaded; discovery reads only `StoresListing.txt` and optional `.tsq`, `.Tbk`,
-and `.tnt` metadata. Other uploaded file contents are skipped. When a TSQ index
+Select or drop complete tank folders: the browser filters them before transfer,
+uploading only `StoresListing.txt` and optional `.tsq`, `.Tbk`, and `.tnt`
+metadata, with case-insensitive filename matching. Waveforms (`.tev`, `.sev`),
+videos, unrelated text files, and other contents stay on your computer and do
+not count toward the upload size limit. Preserve the original tank/block folder
+names and relative structure when preparing a metadata-only copy or restoring
+CSV assignments. `StoresListing.txt` alone is sufficient for discovery; missing
+channel information remains a pending check. When a TSQ index
 is available, `tdt.read_block(headers=1)` confirms recorded store types, channel
 identifiers, and available epoc timestamps. An unreadable block or index produces
 a message without hiding other valid blocks.

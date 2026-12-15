@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 from datetime import datetime, time
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 import pandas as pd
 import streamlit as st
@@ -69,6 +69,11 @@ def _retained_widget_value(key: str, fallback=None):
 
 
 def upload_tanks() -> None:
+    # Static application code only: never interpolate uploaded names or content.
+    st.html(
+        Path(__file__).with_name("metadata_upload_filter.html"),
+        unsafe_allow_javascript=True,
+    )
     # Streamlit has no directory-summary option. Scope styling to this uploader,
     # keeping the add-files control, active uploads, and error chips visible.
     st.html("""
@@ -82,12 +87,13 @@ def upload_tanks() -> None:
     """)
     files = st.file_uploader(
         "Choose TDT tank or block directories",
-        type=None,
+        type=["txt", "tsq", "tbk", "tnt"],
         accept_multiple_files="directory",
         key="tank_uploads",
         help=(
             "Choose a folder containing StoresListing.txt. You can add more folders. "
-            "Discovery reads only store listings and optional TDT index metadata."
+            "Only StoresListing.txt and .tsq, .Tbk, and .tnt metadata are uploaded. "
+            "Waveform files such as .tev and .sev stay on your computer."
         ),
     )
     if not files:
@@ -858,6 +864,8 @@ def main() -> None:
     st.write("Turn TDT recordings into a clear table of photometry signal assignments.")
     upload_tanks()
     blocks = st.session_state.blocks
+    block = None
+    row = None
     if blocks:
         path = st.selectbox("Recording block", sorted(blocks), key="selected_block")
         selected = recording_selection(blocks[path])
@@ -865,11 +873,23 @@ def main() -> None:
         existing_recordings(block, selected)
         with st.expander("Subject-Site-Session (3S)", expanded=True):
             row = recording_details(block, selected)
-        if row:
-            with st.expander("Streams and Epocs (S&E)", expanded=True):
-                assign_roles(block, row)
     else:
         st.info(
             "Choose a tank directory to discover recording blocks and available stores."
         )
+    with st.expander("Streams and Epocs (S&E)", expanded=True):
+        if row is not None:
+            assign_roles(block, row)
+        elif block is None:
+            st.info("Choose a tank directory above to discover streams and epocs.")
+        elif st.session_state.assignments["block_path"].eq(block.path).any():
+            st.info(
+                "Choose a saved Recording row above to assign its streams and epocs. "
+                "After Create row, the 3S form stays in New until you select a row."
+            )
+        else:
+            st.info(
+                "Create a row in Subject-Site-Session (3S), then select it in "
+                "Recording row above to assign streams and epocs."
+            )
     assignment_table()

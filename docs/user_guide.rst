@@ -13,9 +13,15 @@ including when it contains many blocks or files. Completed file listings are
 hidden; add-directory controls, active upload progress, and errors remain visible.
 
 Complete tank directories may include ``.Tdx``, ``.tev``, ``.tin``, ``.sev``,
-videos, or other files. The uploader accepts all extensions. Discovery reads only
-``StoresListing.txt`` and optional ``.tsq``, ``.Tbk``, and ``.tnt`` metadata;
-other uploaded contents are skipped.
+videos, or other files. You can select or drop the complete directory: the
+browser uploads only ``StoresListing.txt`` and optional ``.tsq``, ``.Tbk``, and
+``.tnt`` metadata, matching names without regard to case. Other files, including
+unrelated ``.txt`` files, are skipped before transfer and do not produce file-type
+or size-limit errors. Upload progress and genuine metadata upload errors remain
+visible. ``StoresListing.txt`` alone is sufficient for discovery; the optional
+headers supply additional checks without uploading waveforms. Keep the original
+tank/block folder names and relative structure when preparing a metadata-only
+copy or restoring saved assignments.
 
 **Discovered stores** starts collapsed. Expand it to inspect each store's identifier, data type,
 available channels, sampling rate, and source gizmo. The app parses the
@@ -160,7 +166,14 @@ components; edit the datetime inputs if needed.
 Assign signals and epocs
 ------------------------
 
-Expand **Streams and Epocs (S&E)** to edit assignments for the selected row.
+**Streams and Epocs (S&E)** stays visible throughout the workflow and starts
+expanded. Before a directory is uploaded, it prompts you to choose one. After
+discovery, create a row in 3S and select its **Recording row** above to open the
+assignment controls. In **New** mode, including immediately after **Create row**,
+the section explains how to select a saved row. Creating or selecting a row
+remains an explicit action.
+
+With a saved row selected, expand **Streams and Epocs (S&E)** to edit assignments.
 Its **Subject ID**, **Site ID**, and **Session** metrics identify that saved row.
 Session formatting follows its saved
 precision, such as ``2026-06`` for month precision. The metrics follow the
@@ -316,7 +329,8 @@ does not save the assignment. Save before switching blocks, rows, or modes.
 
 **Summary** provides five views of all saved recording rows:
 
-* **Status** (the default): Status, Subject, Site, and Session. **Draft** rows
+* **Status** (the default): Status, Subject, Site, Session, and Group. Group shows
+  saved assignment membership and stays blank for ungrouped rows. **Draft** rows
   are yellow; **Complete** rows are green.
 * **Signals**: the 3S values plus experimental and isosbestic demodulated sources.
 * **Raw signals**: the 3S values plus experimental and isosbestic raw sources.

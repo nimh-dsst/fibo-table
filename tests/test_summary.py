@@ -62,8 +62,12 @@ def batch(block, table):
 
 
 def test_status_view_keeps_all_recordings_and_source_identity(block, batch):
+    batch.loc[batch.index[0], "assignment_group"] = "Shared rig"
+    original = batch.copy(deep=True)
     result = summary_frame(batch, {block.path: block})
-    assert result.columns.tolist() == ["Status", "Subject", "Site", "Session"]
+    assert result.columns.tolist() == ["Status", "Subject", "Site", "Session", "Group"]
+    assert result.iloc[0].Group == "Shared rig"
+    assert result.iloc[1:].Group.isna().all()
     assert result.Status.tolist() == ["Complete", "Draft", "Draft"]
     assert result.Subject.tolist() == ["001", "NA", "001"]
     assert result.Site.tolist() == ["NA", "003", "NA"]
@@ -77,6 +81,7 @@ def test_status_view_keeps_all_recordings_and_source_identity(block, batch):
         == batch.block_path.tolist()
     )
     assert result.index.get_level_values("row_id").tolist() == batch.row_id.tolist()
+    pd.testing.assert_frame_equal(batch, original)
 
 
 @pytest.mark.parametrize(

@@ -6,12 +6,16 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "pandas>=2.2,<3",
-    "streamlit>=1.51,<2",
+    "streamlit>=1.52,<2",
     "tdt>=0.6,<1",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<10", "ruff>=0.14,<1"]
+dev = [
+    "playwright>=1.50,<2",
+    "pytest>=8,<10",
+    "ruff>=0.14,<1",
+]
 docs = [
     "sphinx>=8,<10",
 ]

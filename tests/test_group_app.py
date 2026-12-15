@@ -65,6 +65,8 @@ def test_add_group_uses_current_selections_without_separate_save(block, table):
     create_group(app)
     saved = app.session_state["assignments"].iloc[0]
     assert saved.assignment_group == "Shared rig"
+    status = next(e.value for e in app.dataframe if "Status" in e.value.columns)
+    assert status.iloc[0].Group == "Shared rig"
     assert saved.experimental_signal_store == "_465A"
     assert saved.experimental_signal_channel == 3
     assert saved.isosbestic_signal_store == "_405A"

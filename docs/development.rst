@@ -16,6 +16,9 @@ Project layout
      - Project settings, including the per-file upload size limit.
    * - ``src/fibo_table/ui.py``
      - The single-page UI, widget state, and assignment editing.
+   * - ``src/fibo_table/metadata_upload_filter.html``
+     - Browser filtering before tank upload, including directory drops and
+       relative paths. Scoped to the tank uploader; CSV restores are independent.
    * - ``src/fibo_table/summary.py``
      - Read-only Status, signal, raw, modulation, and timebase table views.
    * - ``src/fibo_table/stores.py``
@@ -54,6 +57,28 @@ The application tests use synthetic data and need no experimental recordings or
 acquisition hardware. For documentation-only changes, build the documentation
 and run the executable documentation examples; application tests are needed
 when application behavior changes.
+
+The tank uploader uses static JavaScript through ``st.html`` (Streamlit 1.52 or
+newer) to select exact listing filenames and optional header extensions before
+Streamlit processes files. Its extension filter also excludes waveforms if the
+browser script fails. Keep the browser predicate aligned with
+``stores.is_discovery_file``. Browser checks should cover directory selection and
+drops, mixed filename case, nested blocks, unrelated text and large waveforms,
+adding directories after reruns, visible metadata size errors, and CSV restores.
+Check actual files submitted for upload, rather than relying only on the
+server's metadata parsing tests.
+
+Run the opt-in browser checks with synthetic files (the checks start their own
+Streamlit server):
+
+.. code-block:: console
+
+   uv run playwright install chromium
+   uv run pytest tests/browser_uploads.py
+
+Alternatively, set ``FIBO_TABLE_BROWSER_EXECUTABLE`` to an installed Chrome or
+Chromium executable. These tests check the actual submitted files, directory
+selection and nested drops, adding tanks, metadata size errors, and CSV uploads.
 
 Maintain the documentation
 --------------------------

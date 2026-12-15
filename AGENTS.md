@@ -271,10 +271,12 @@ time shift, or mask.
 - Support discovering recording blocks from selected tank directories and
   working across batches. Paths must be accessible to the Streamlit server;
   a browser file upload is not automatically access to a local tank directory.
-- Parse each block's `StoresListing.txt` for store discovery. Accept all file
-  extensions in directory uploads so a complete tank does not trigger file-type
-  errors. After upload, read only the listing and optional TSQ/Tbk/TNT metadata;
-  skip other contents before payload reads, parsing, and fingerprinting.
+- Parse each block's `StoresListing.txt` for store discovery. Filter directory
+  selections and drops in the browser before transfer: upload only that listing
+  and optional TSQ/Tbk/TNT metadata, matching names case-insensitively. Skip
+  waveforms and unrelated files without file-type or size-limit errors. Keep
+  genuine metadata upload errors visible. Retain the server-side metadata filter
+  before payload reads, parsing, and fingerprinting.
   Preserve relative block paths and keep different tanks' blocks distinct.
 - Keep the batch layout compact: summarize uploads by selected parent directory
   name, keep Discovered stores collapsed by default, and omit the recording-block
