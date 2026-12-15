@@ -300,8 +300,10 @@ def test_assign_multiple_data_inputs_view_and_download(page, tmp_path):
     expect(page.get_by_text("Directories: InputsTank", exact=True)).to_be_visible()
     page.get_by_role("textbox", name="Site ID", exact=True).fill("left")
     page.get_by_role("button", name="Create row", exact=True).click()
-    expect(page.get_by_role("textbox", name="Site ID", exact=True)).to_have_value("")
-    page.get_by_text("Edit Existing", exact=True).click()
+    expect(page.get_by_role("textbox", name="Site ID", exact=True)).to_have_value(
+        "left"
+    )
+    expect(page.get_by_role("radio", name="Edit Existing", exact=True)).to_be_checked()
     choose_option(page, "Experimental signal store", "Wav1")
     page.get_by_text("Data streams", exact=True).click()
     choose_option(page, "Data stream store", "Wav1")
@@ -351,11 +353,30 @@ def test_3s_removal_requires_confirmation_and_keeps_other_sites(page, tmp_path):
     page.locator(".st-key-tank_uploads input[type=file]").set_input_files(str(tank))
     expect(page.get_by_text("Directories: RemoveTank", exact=True)).to_be_visible()
     for site in ("left", "right"):
+        if site == "right":
+            page.get_by_text("New", exact=True).click()
+            expect(
+                page.get_by_role("textbox", name="Site ID", exact=True)
+            ).to_have_value("")
+            expect(
+                page.get_by_role("combobox", name="Recording row", exact=True)
+            ).to_have_value("")
         page.get_by_role("textbox", name="Site ID", exact=True).fill(site)
         page.get_by_role("button", name="Create row", exact=True).click()
         expect(page.get_by_role("textbox", name="Site ID", exact=True)).to_have_value(
-            ""
+            "left" if site == "left" else ""
         )
+        expect(
+            page.get_by_role(
+                "radio",
+                name="Edit Existing" if site == "left" else "New",
+                exact=True,
+            )
+        ).to_be_checked()
+        if site == "right":
+            expect(
+                page.get_by_role("combobox", name="Recording row", exact=True)
+            ).to_have_value("")
     page.get_by_text("Remove row", exact=True).click()
     expect(page.get_by_text("Remove 001 / right", exact=False)).to_be_visible()
 
@@ -379,3 +400,58 @@ def test_3s_removal_requires_confirmation_and_keeps_other_sites(page, tmp_path):
     assert len(remaining) == 1
     assert remaining[0]["site_id"] == "left"
     assert remaining[0]["row_id"] == before[0]["row_id"]
+
+
+def test_delete_linked_group_preserves_recording_and_assignments(page, tmp_path):
+    tank = tmp_path / "GroupTank"
+    block = tank / "Block-260616-131252"
+    block.mkdir(parents=True)
+    (block / "StoresListing.txt").write_text(LISTING)
+    page.locator(".st-key-tank_uploads input[type=file]").set_input_files(str(tank))
+    expect(page.get_by_text("Directories: GroupTank", exact=True)).to_be_visible()
+    page.get_by_role("textbox", name="Site ID", exact=True).fill("left")
+    page.get_by_role("button", name="Create row", exact=True).click()
+    expect(page.get_by_role("textbox", name="Site ID", exact=True)).to_have_value(
+        "left"
+    )
+    expect(page.get_by_role("radio", name="Edit Existing", exact=True)).to_be_checked()
+    choose_option(page, "Experimental signal store", "Wav1")
+    page.get_by_role("textbox", name="New group name", exact=True).fill("Input rig")
+    page.get_by_role("button", name="Add Group", exact=True).click()
+    expect(
+        page.get_by_role("button", name="Save group assignments", exact=True)
+    ).to_be_visible()
+
+    def download_row():
+        with page.expect_download() as event:
+            page.get_by_role(
+                "button", name="Download assignments CSV", exact=True
+            ).click()
+        with Path(event.value.path()).open() as file:
+            rows = list(csv.DictReader(file))
+        assert len(rows) == 1
+        return rows[0]
+
+    before = download_row()
+    assert before["assignment_group"] == "Input rig"
+    expect(
+        page.get_by_text(
+            "Created group 'Input rig' with these assignments.",
+            exact=True,
+        )
+    ).to_have_count(0)
+    page.get_by_text("Delete group", exact=True).click()
+    choose_option(page, "Group to delete", "Input rig")
+    expect(
+        page.get_by_text("1 linked recording(s) will become", exact=False)
+    ).to_be_visible()
+    page.get_by_role("button", name="Confirm delete group", exact=True).click()
+    expect(page.get_by_text("Deleted group 'Input rig'.", exact=False)).to_be_visible()
+    expect(
+        page.get_by_role("button", name="Save assignments", exact=True)
+    ).to_be_visible()
+    after = download_row()
+    assert after.pop("assignment_group") == ""
+    before.pop("assignment_group")
+    assert after == before
+    expect(page.get_by_text("Delete group", exact=True)).to_have_count(0)

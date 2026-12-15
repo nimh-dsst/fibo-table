@@ -8,6 +8,7 @@ from fibo_table.assignments import update_assignments
 from fibo_table.groups import (
     apply_assignment_group,
     create_assignment_group,
+    delete_assignment_group,
     unlink_assignment_group,
 )
 
@@ -31,6 +32,66 @@ def show_group_failures(failures: dict[str, list[str]]) -> None:
         st.error(
             f"{row['block_path']} · {row['subject_id']} / {row['site_id']} "
             f"· {row['session_datetime']}: " + " ".join(errors)
+        )
+
+
+def delete_selected_group(name: str) -> None:
+    """Confirm the current target before removing a group from session state."""
+    if st.session_state.get("group_to_delete") != name:
+        return
+    try:
+        table, groups = delete_assignment_group(
+            st.session_state.assignments, st.session_state.assignment_groups, name
+        )
+    except ValueError as error:
+        st.session_state.group_to_delete = None
+        st.session_state.group_deletion_feedback = {"error": str(error)}
+        return
+    st.session_state.assignments = table
+    st.session_state.assignment_groups = groups
+    st.session_state.group_to_delete = None
+    if st.session_state.get("batch_group") == name:
+        if groups:
+            st.session_state.batch_group = sorted(groups)[0]
+        else:
+            st.session_state.pop("batch_group", None)
+    st.session_state.group_deletion_feedback = {
+        "message": f"Deleted group {name!r}. Recordings retain their saved assignments."
+    }
+
+
+def assignment_group_deletion_controls() -> None:
+    """Offer group deletion even without a selected row or uploaded metadata."""
+    feedback = st.session_state.pop("group_deletion_feedback", None)
+    if feedback:
+        if "error" in feedback:
+            st.error(feedback["error"])
+        else:
+            st.success(feedback["message"])
+    groups = st.session_state.assignment_groups
+    if not groups:
+        return
+    with st.expander("Delete group", expanded=False):
+        name = st.selectbox(
+            "Group to delete",
+            sorted(groups),
+            index=None,
+            key="group_to_delete",
+            placeholder="Choose a saved group",
+        )
+        if name is None:
+            return
+        members = int(st.session_state.assignments["assignment_group"].eq(name).sum())
+        st.warning(
+            f"Delete group {name!r}? {members} linked recording(s) will become "
+            "independent and keep their saved role assignments."
+        )
+        st.button(
+            "Confirm delete group",
+            type="primary",
+            key=f"delete_group:{name}",
+            on_click=delete_selected_group,
+            args=(name,),
         )
 
 
@@ -103,7 +164,11 @@ def assignment_group_controls(row: dict, values: dict) -> None:
                 key="group_targets",
             )
         left, right = st.columns(2)
-        if left.button("Apply group to selected rows", disabled=not targets):
+        if left.button(
+            "Apply group to selected rows",
+            disabled=not targets,
+            key=f"apply_group:{selected_group}",
+        ):
             result, failures = apply_assignment_group(
                 table, selected_group, groups[selected_group], targets, blocks
             )
@@ -116,20 +181,14 @@ def assignment_group_controls(row: dict, values: dict) -> None:
             if applied:
                 refresh_assignment_widgets()
             st.rerun()
-        if right.button("Remove selected rows from group", disabled=not targets):
+        if right.button(
+            "Remove selected rows from group",
+            disabled=not targets,
+            key=f"unlink_group:{selected_group}",
+        ):
             st.session_state.assignments = unlink_assignment_group(table, targets)
             st.session_state.group_feedback = {
                 "message": "Removed group links; saved role assignments were retained."
             }
             refresh_assignment_widgets()
-            st.rerun()
-        if st.button("Delete unused group", disabled=members > 0):
-            st.session_state.assignment_groups = {
-                name: values
-                for name, values in groups.items()
-                if name != selected_group
-            }
-            st.session_state.group_feedback = {
-                "message": f"Deleted group {selected_group!r}."
-            }
             st.rerun()

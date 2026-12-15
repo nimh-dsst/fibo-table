@@ -127,12 +127,18 @@ are saved. In **Edit Existing** or **Remove row**, the row selected by
 **Recording row** is highlighted in blue with bold text. **New** mode leaves all saved rows
 unhighlighted. A block without saved rows shows an empty-state message.
 
-After successful creation, the app stays in **New** and resets the form for
-another row. Subject, session datetime, and precision default to the block's
-latest saved row, with Site ID blank and no assignment group selected.
-The 3S section stays expanded. Choose a saved **Recording row** explicitly
-to edit it or assign streams and epocs. Failed creation retains the entered
-values so they can be corrected.
+When a block has no saved rows, successful **Create row** selects the new row
+automatically and switches to **Edit Existing**. Its 3S details and role
+assignment controls are available immediately, including any group assignments
+chosen at creation. This applies independently to each block, even when other
+blocks already contain recordings.
+
+Choose **New** to add another row. Later successful creations stay in **New**
+and reset the form for another entry. Subject, session datetime, and precision
+default to the block's latest saved row, with Site ID blank and no assignment
+group selected. Select those saved **Recording rows** explicitly to edit or
+assign them. The 3S section stays expanded. Failed creation retains the entered
+values and mode so they can be corrected.
 Changing a field alone never creates or updates rows. Save before switching
 rows or modes. New rows are drafts until their experimental signal is assigned
 and their configuration passes the available checks.
@@ -187,10 +193,10 @@ Assign signals and epocs
 
 **Streams and Epocs (S&E)** stays visible throughout the workflow and starts
 expanded. Before a directory is uploaded, it prompts you to choose one. After
-discovery, create a row in 3S and select its **Recording row** above to open the
-assignment controls. In **New** mode, including immediately after **Create row**,
-the section explains how to select a saved row. Creating or selecting a row
-remains an explicit action.
+discovery, create a row in 3S. The first saved row in each block opens its
+assignment controls automatically. In **New** mode, including after creating
+additional rows, the section explains how to select a saved row. Creating a row
+always requires **Create row**; other saved rows are selected explicitly.
 
 With a saved row selected, expand **Streams and Epocs (S&E)** to edit assignments.
 Its **Subject ID**, **Site ID**, and **Session** metrics identify that saved row.
@@ -313,8 +319,29 @@ Pending checks, such as binary waveform validation, remain pending as usual.
 
 Choose **Leave assignment group** before editing a single member independently.
 The panel's **Remove selected rows from group** removes links in bulk. Both
-actions retain the rows' saved role assignments. **Delete unused group** removes
-a template only after all members have left it.
+actions retain the rows' saved role assignments.
+
+Delete a saved group
+~~~~~~~~~~~~~~~~~~~~
+
+Expand **Delete group** inside **Streams and Epocs (S&E)** and choose **Group to
+delete**. Review the group name and number of linked recordings, then click
+**Confirm delete group**. Selecting a group alone does not change anything.
+
+Deletion removes the preset and clears its members' ``assignment_group`` values.
+The recordings retain their saved signal, data-stream, and timebase assignments
+and become independently editable. Other groups and recordings are unchanged.
+Unsaved role edits remain pending; deletion does not save them. The group is
+removed from apply-group and new-row choices, and its name can be reused for a
+new preset without relinking former members.
+
+The deletion panel is available in **New** mode, without a selected recording
+row, and without uploaded source metadata. Unused presets can be deleted even
+after their last recording row has been removed. After the last group is
+deleted, the panel disappears and a success message confirms the deletion.
+
+New CSV downloads reflect the cleared memberships. Previously downloaded files
+are unchanged, and restoring an older CSV can recreate its saved groups.
 
 Save and restore groups
 ~~~~~~~~~~~~~~~~~~~~~~~

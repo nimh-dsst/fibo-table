@@ -148,8 +148,10 @@ Table design rules:
 - Put a top-level **New** / **Edit Existing** / **Remove row** mode control in Recording details.
   New creates a distinct row only on **Create row**; Edit Existing selects a
   saved row and changes it only on **Update recording details**, preserving its
-  ID, roles, and membership. After creating a row, remain in New and reset the
-  form to its New defaults. Select a saved row explicitly to edit it.
+  ID, roles, and membership. When a block has no saved rows, creating its first
+  row selects it automatically in Edit Existing and opens assignment controls,
+  after applying any chosen group successfully. Later creations remain in New
+  and reset the form to its New defaults; select those saved rows explicitly.
   Keep form state separate by block, mode, and row. Default New to the block's
   latest saved subject/session/precision, leaving site blank; use detected
   defaults when no saved rows exist. Do not infer intent from field changes.
@@ -228,6 +230,12 @@ Table design rules:
 - Leaving a group retains the row's saved assignments for independent editing.
   Group names are nonempty and unique ignoring case. Creating another group from
   a member moves only that row to the new group; other members keep their roles.
+- Allow deleting linked or unused group presets through a **Delete group** panel
+  in **Streams and Epocs (S&E)**, available without a selected row or uploaded
+  metadata. Require an explicit confirmation showing the name and member count.
+  Deleting a group unlinks its members while preserving all recordings and saved
+  assignments, other presets, and pending role edits. Clear stale group choices
+  so deleted presets cannot be applied again; an older CSV may restore them.
 - Persist membership in nullable `assignment_group` values in the assignment
   DataFrame/CSV. Earlier tables without the column default to ungrouped. Restore
   definitions from matching member settings and reject conflicting presets on

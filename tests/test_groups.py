@@ -17,6 +17,7 @@ from fibo_table.assignments import (
 from fibo_table.groups import (
     apply_assignment_group,
     create_assignment_group,
+    delete_assignment_group,
     merge_grouped_assignments,
     unlink_assignment_group,
     update_assignment_group,
@@ -179,6 +180,60 @@ def test_leaving_a_group_retains_all_other_values(batch):
     pd.testing.assert_frame_equal(
         result.drop(columns="assignment_group"), table.drop(columns="assignment_group")
     )
+
+
+def test_delete_group_unlinks_all_members_preserving_assignments_and_other_groups(
+    batch,
+):
+    table, blocks = batch
+    table, groups = create_assignment_group(
+        table, {}, "Fiber A", table.iloc[0].row_id, blocks
+    )
+    table, failures = apply_assignment_group(
+        table, "Fiber A", groups["Fiber A"], [table.iloc[1].row_id], blocks
+    )
+    assert not failures
+    table = update_assignments(
+        table,
+        table.iloc[2].row_id,
+        {
+            "experimental_signal_store": "_405A",
+            "experimental_signal_channel": 1,
+        },
+    )
+    table, groups = create_assignment_group(
+        table, groups, "Other rig", table.iloc[2].row_id, blocks
+    )
+    original = table.copy(deep=True)
+    presets = dict(groups)
+    result, definitions = delete_assignment_group(table, groups, "Fiber A")
+    assert result.iloc[:2].assignment_group.isna().all()
+    pd.testing.assert_series_equal(result.iloc[2], table.iloc[2])
+    pd.testing.assert_frame_equal(
+        result.drop(columns="assignment_group"), table.drop(columns="assignment_group")
+    )
+    assert definitions == {"Other rig": groups["Other rig"]}
+    pd.testing.assert_frame_equal(table, original)
+    assert groups == presets
+    restored = read_csv(export_csv(result, blocks))
+    pd.testing.assert_frame_equal(restored, result)
+    assert group_definitions(restored) == definitions
+    recreated, _ = create_assignment_group(
+        result, definitions, "Fiber A", table.iloc[0].row_id, blocks
+    )
+    assert recreated.iloc[0].assignment_group == "Fiber A"
+    assert pd.isna(recreated.iloc[1].assignment_group)
+
+
+def test_delete_unused_group_without_recordings_keeps_other_presets():
+    table = empty_table()
+    presets = {"Unused": {}, "Keep": {}}
+    result, definitions = delete_assignment_group(table, presets, "Unused")
+    pd.testing.assert_frame_equal(result, table)
+    assert definitions == {"Keep": {}}
+    assert presets == {"Unused": {}, "Keep": {}}
+    with pytest.raises(ValueError, match="no longer exists"):
+        delete_assignment_group(table, presets, "Missing")
 
 
 def test_grouped_csv_roundtrip_and_legacy_csv(batch):

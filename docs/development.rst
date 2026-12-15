@@ -230,6 +230,19 @@ metadata:
    >>> restored_groups == presets
    True
 
+Deleting a group keeps its members' saved assignments as independent rows:
+
+.. doctest::
+
+   >>> from fibo_table.groups import delete_assignment_group
+   >>> independent, remaining_presets = delete_assignment_group(batch, presets, "Rig A")
+   >>> bool(independent.assignment_group.isna().all())
+   True
+   >>> independent.drop(columns="assignment_group").equals(batch.drop(columns="assignment_group"))
+   True
+   >>> remaining_presets
+   {}
+
 Labeled data inputs
 -------------------
 

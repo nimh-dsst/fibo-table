@@ -187,6 +187,11 @@ same role fields. Within a CSV, names must use consistent capitalization. When
 merging imports, equivalent names are normalized to an existing group's spelling
 only when their role settings match. Conflicting definitions reject the import.
 Empty groups have no rows to serialize and are not included in CSV exports.
+Deleting a preset unlinks every member by clearing ``assignment_group`` while
+retaining all rows, identifiers, and saved role settings. The deleted definition
+is removed from session state. Deletion requires no source metadata and applies
+equally to linked and unused groups; other groups are preserved. New exports no
+longer contain that group's membership, although an older CSV can restore it.
 See :ref:`assignment-groups` for membership and update behavior.
 
 For compatibility, CSVs from earlier versions may omit

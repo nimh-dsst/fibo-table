@@ -68,9 +68,12 @@ including separate failures for multiple sites in one block.
 ``update_assignment_group`` returns a table, definitions, and errors;
 any member error preserves the entire previous group. Recording metadata is
 excluded from these role dictionaries.
+``delete_assignment_group`` returns an updated table and definitions, unlinking
+every member while preserving its saved role settings. It also supports unused
+groups and needs no source metadata. The UI requires confirmation separately.
 
 .. automodule:: fibo_table.groups
-   :members: create_assignment_group, apply_assignment_group, update_assignment_group, unlink_assignment_group, merge_grouped_assignments
+   :members: create_assignment_group, apply_assignment_group, update_assignment_group, unlink_assignment_group, delete_assignment_group, merge_grouped_assignments
 
 Timebase collections
 --------------------

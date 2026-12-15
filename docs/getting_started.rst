@@ -94,9 +94,10 @@ directory suffix such as ``-260616-131252`` when available. All detected values
 remain editable; enter any missing values manually. See
 :ref:`session-datetime` for detection and precision options, and
 :doc:`user_guide` for the full assignment workflow.
-After **Create row**, the form remains in **New** and resets for another site
-in the same block. To correct a saved row or assign its roles, select its
-**Recording row** explicitly.
+Creating the first saved row in a block opens it automatically in **Edit
+Existing**, with role assignment controls available immediately. Choose **New**
+to add another site. Later creations remain in **New** and reset the creation
+form; select those saved **Recording rows** explicitly to edit or assign them.
 
 In **Streams and Epocs (S&E)**, expand **Data streams** to add auxiliary inputs
 such as optogenetic signals. Give each a distinct label, stream store, and

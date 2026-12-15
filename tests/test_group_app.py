@@ -10,6 +10,7 @@ from fibo_table.assignments import (
     RECORD_FIELDS,
     assignment_values,
     create_row,
+    empty_table,
     update_assignments,
 )
 from fibo_table.groups import apply_assignment_group, create_assignment_group
@@ -111,6 +112,87 @@ def test_invalid_roles_do_not_create_group_or_save_partial_assignments(block, ta
     assert any("experimental signal" in error.value for error in app.error)
     assert not app.session_state["assignment_groups"]
     pd.testing.assert_frame_equal(app.session_state["assignments"], table)
+
+
+def test_deleting_linked_group_requires_confirmation_and_keeps_saved_roles(
+    block, table, configured_row
+):
+    table = configured_table(table, configured_row)
+    second = replace(block, path="Tank/Block-002")
+    table = create_row(table, second, "002", "right", datetime(2026, 5, 1))
+    blocks = {b.path: b for b in (block, second)}
+    table, groups = create_assignment_group(
+        table, {}, "Rig", table.iloc[0].row_id, blocks
+    )
+    table, failures = apply_assignment_group(
+        table, "Rig", groups["Rig"], [table.iloc[1].row_id], blocks
+    )
+    assert not failures
+    app = app_for(table, list(blocks.values()))
+    app.session_state["assignment_groups"] = {**groups, "Keep unused": groups["Rig"]}
+    app.run()
+    assert widget(app.expander, "Delete group")
+    assert not any(e.label == "Confirm delete group" for e in app.button)
+    widget(app.selectbox, "Experimental signal store").select("_405A").run()
+    widget(app.selectbox, "Group to delete").select("Keep unused").run()
+    unused_confirmation = widget(app.button, "Confirm delete group").key
+    widget(app.selectbox, "Group to delete").select("Rig").run()
+    assert widget(app.button, "Confirm delete group").key != unused_confirmation
+    previous_apply = widget(app.button, "Apply group to selected rows").key
+    assert any("2 linked recording(s)" in e.value for e in app.warning)
+    pd.testing.assert_frame_equal(app.session_state["assignments"], table)
+    widget(app.button, "Confirm delete group").click().run()
+    assert not app.exception
+    result = app.session_state["assignments"]
+    assert result.assignment_group.isna().all()
+    pd.testing.assert_frame_equal(
+        result.drop(columns="assignment_group"), table.drop(columns="assignment_group")
+    )
+    assert app.session_state["assignment_groups"] == {"Keep unused": groups["Rig"]}
+    assert widget(app.selectbox, "Assignment group").value == "Keep unused"
+    assert widget(app.button, "Apply group to selected rows").key != previous_apply
+    assert widget(app.selectbox, "Group to delete").value is None
+    assert not any(e.label == "Confirm delete group" for e in app.button)
+    assert widget(app.selectbox, "Experimental signal store").value == "_405A"
+    assert any("Deleted group 'Rig'" in e.value for e in app.success)
+    widget(app.button, "Save assignments").click().run()
+    saved = app.session_state["assignments"]
+    assert saved.iloc[0].experimental_signal_store == "_405A"
+    assert saved.iloc[1].experimental_signal_store == "_465A"
+    assert not app.exception
+
+
+@pytest.mark.parametrize("with_metadata", [True, False])
+@pytest.mark.parametrize("with_recording", [True, False])
+def test_group_deletion_without_selected_row_or_metadata(
+    block, table, configured_row, with_metadata, with_recording
+):
+    table = configured_table(table, configured_row)
+    table.loc[0, "assignment_group"] = "Rig"
+    groups = {"Rig": assignment_values(table.iloc[0].to_dict())}
+    if not with_recording:
+        table = empty_table()
+    app = AppTest.from_file(APP)
+    app.session_state["assignments"] = table
+    app.session_state["assignment_groups"] = groups
+    app.session_state["blocks"] = {block.path: block} if with_metadata else {}
+    app.run()
+    if with_metadata:
+        widget(app.radio, "3S mode").set_value("New").run()
+    widget(app.selectbox, "Group to delete").select("Rig").run()
+    pd.testing.assert_frame_equal(app.session_state["assignments"], table)
+    widget(app.button, "Confirm delete group").click().run()
+    assert not app.exception
+    assert not app.session_state["assignment_groups"]
+    assert app.session_state["assignments"].assignment_group.isna().all()
+    pd.testing.assert_frame_equal(
+        app.session_state["assignments"].drop(columns="assignment_group"),
+        table.drop(columns="assignment_group"),
+    )
+    assert not any(
+        e.label in ("Group to delete", "Use assignment group") for e in app.selectbox
+    )
+    assert any("Deleted group 'Rig'" in e.value for e in app.success)
 
 
 def test_bulk_group_refresh_replaces_stale_timebase_list_and_propagates_removal(
@@ -270,11 +352,11 @@ def test_new_row_gets_selected_group_automatically(block, table, configured_row)
     assert new.experimental_signal_channel == 3
     assert new.subject_id == "new-subject" and new.site_id == "new-site"
     assert new.session_datetime == "2026-06-17T13:12:52"
-    assert widget(app.radio, "3S mode").value == "New"
+    assert widget(app.radio, "3S mode").value == "Edit Existing"
     assert widget(app.text_input, "Subject ID").value == "new-subject"
-    assert widget(app.text_input, "Site ID").value == ""
-    assert widget(app.selectbox, "Use assignment group").value is None
-    widget(app.selectbox, "Recording row").select(new.row_id).run()
+    assert widget(app.text_input, "Site ID").value == "new-site"
+    assert not any(e.label == "Use assignment group" for e in app.selectbox)
+    assert widget(app.selectbox, "Recording row").value == new.row_id
     assert widget(app.selectbox, "Experimental signal channel").value == 3
 
 
@@ -329,6 +411,8 @@ def test_incompatible_group_does_not_create_a_partial_row(block, table, configur
     assert not app.exception
     assert any("could not be applied" in error.value for error in app.error)
     pd.testing.assert_frame_equal(app.session_state["assignments"], original)
+    assert widget(app.radio, "3S mode").value == "New"
+    assert not any(e.label == "Recording row" for e in app.selectbox)
 
 
 def test_incompatible_group_edit_preserves_all_members(block, table, configured_row):

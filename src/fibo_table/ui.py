@@ -30,6 +30,7 @@ from fibo_table.data_streams import (
 )
 from fibo_table.group_ui import (
     assignment_group_controls,
+    assignment_group_deletion_controls,
     assignment_widget_key,
     refresh_assignment_widgets,
     show_group_failures,
@@ -461,6 +462,11 @@ def recording_details(block: Block, existing: dict | None) -> dict | None:
                 st.session_state[new_revision_key] = (
                     st.session_state.get(new_revision_key, 0) + 1
                 )
+                if matches.empty:
+                    st.session_state.open_recording_row = (
+                        block.path,
+                        result.iloc[-1]["row_id"],
+                    )
             st.rerun()
         except ValueError as error:
             st.error(str(error))
@@ -1076,11 +1082,13 @@ def main() -> None:
                 st.info(
                     "Choose a saved Recording row above to assign its streams "
                     "and epocs. "
-                    "After Create row, the 3S form stays in New until you select a row."
+                    "After adding more rows, the 3S form stays in New until you "
+                    "select a row."
                 )
         else:
             st.info(
-                "Create a row in Subject-Site-Session (3S), then select it in "
-                "Recording row above to assign streams and epocs."
+                "Create a row in Subject-Site-Session (3S) to start assigning "
+                "streams and epocs."
             )
+        assignment_group_deletion_controls()
     assignment_table()

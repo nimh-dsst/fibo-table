@@ -132,12 +132,11 @@ def test_create_assign_edit_and_switch_blocks(block):
     assert not app.exception
     assert len(app.session_state["assignments"]) == 1
     row_id = app.session_state["assignments"].iloc[0].row_id
-    assert widget(app.radio, "3S mode").value == "New"
-    assert widget(app.text_input, "Site ID").value == ""
+    assert widget(app.radio, "3S mode").value == "Edit Existing"
+    assert widget(app.selectbox, "Recording row").value == row_id
+    assert widget(app.text_input, "Site ID").value == "NA"
     assert widget(app.expander, "Streams and Epocs (S&E)")
-    assert any("Choose a saved Recording row above" in e.value for e in app.info)
-    assert not any(e.label == "Experimental signal store" for e in app.selectbox)
-    widget(app.selectbox, "Recording row").select(row_id).run()
+    assert widget(app.selectbox, "Experimental signal store").value is None
     widget(app.selectbox, "Experimental signal store").select("_465A").run()
     widget(app.selectbox, "Experimental signal channel").select(3).run()
     widget(app.button, "Save assignments").click().run()
@@ -145,6 +144,15 @@ def test_create_assign_edit_and_switch_blocks(block):
     assert app.session_state["assignments"].iloc[0].experimental_signal_channel == 3
     widget(app.selectbox, "Recording block").select(second.path).run()
     assert not any(e.label == "Experimental signal store" for e in app.selectbox)
+    widget(app.text_input, "Subject ID").input("002")
+    widget(app.text_input, "Site ID").input("right")
+    widget(app.date_input, "Session date").set_value(date(2026, 5, 1))
+    widget(app.time_input, "Session time").set_value(time(9, 30))
+    widget(app.button, "Create row").click().run()
+    second_id = app.session_state["assignments"].iloc[-1].row_id
+    assert widget(app.radio, "3S mode").value == "Edit Existing"
+    assert widget(app.selectbox, "Recording row").value == second_id
+    assert widget(app.selectbox, "Experimental signal store").value is None
     widget(app.selectbox, "Recording block").select(block.path).run()
     assert widget(app.selectbox, "Experimental signal channel").value == 3
     assert app.session_state["assignments"].iloc[0].row_id == row_id
@@ -372,15 +380,14 @@ def test_new_and_edit_modes_create_multiple_sites_and_correct_only_selected_row(
     widget(app.selectbox, "Session datetime precision").select("minute")
     widget(app.button, "Create row").click().run()
     assert not app.exception
-    assert widget(app.radio, "3S mode").value == "New"
-    assert widget(app.text_input, "Site ID").value == ""
+    assert widget(app.radio, "3S mode").value == "Edit Existing"
+    assert widget(app.text_input, "Site ID").value == "left"
     assert widget(app.text_input, "Subject ID").value == "001"
     assert widget(app.time_input, "Session time").value == time(13, 12)
     assert widget(app.selectbox, "Session datetime precision").value == "minute"
-    assert widget(app.selectbox, "Recording row").value is None
     assert widget(app.expander, "Subject-Site-Session (3S)").proto.expanded
     first_id = app.session_state["assignments"].iloc[0].row_id
-    widget(app.selectbox, "Recording row").select(first_id).run()
+    assert widget(app.selectbox, "Recording row").value == first_id
     widget(app.selectbox, "Experimental signal store").select("_465A").run()
     widget(app.selectbox, "Experimental signal channel").select(3).run()
     widget(app.button, "Save assignments").click().run()
@@ -439,7 +446,7 @@ def test_new_mode_rejects_duplicate_without_overwriting_existing_row(block, tabl
     pd.testing.assert_frame_equal(app.session_state["assignments"], table)
 
 
-def test_repeated_creation_stays_new_and_resets_to_saved_defaults(block):
+def test_first_row_opens_and_later_creation_resets_to_new_defaults(block):
     block = replace(block, path="Tank/Block-260616-131252", subject_id="001")
     app = AppTest.from_file(APP)
     app.session_state["blocks"] = {block.path: block}
@@ -453,6 +460,13 @@ def test_repeated_creation_stays_new_and_resets_to_saved_defaults(block):
         widget(app.button, "Create row").click().run()
         assert not app.exception
         assert not app.error
+        if number == 1:
+            assert widget(app.radio, "3S mode").value == "Edit Existing"
+            assert (
+                widget(app.selectbox, "Recording row").value
+                == app.session_state["assignments"].iloc[0].row_id
+            )
+            widget(app.radio, "3S mode").set_value("New").run()
         assert widget(app.radio, "3S mode").value == "New"
         assert widget(app.selectbox, "Recording row").value is None
         assert widget(app.text_input, "Subject ID").value == "007"

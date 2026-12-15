@@ -47,8 +47,9 @@ the environment-variable override.
    Review the automatically filled **Session date** and **Session time**, and
    choose **Session datetime precision**. Click **Create row**. Enter any missing
    subject or session values manually; all detected values remain editable.
-   The form stays in **New** and resets for another entry. Select a saved
-   **Recording row** when ready to assign its roles.
+   The first saved row in a block opens automatically for role assignment.
+   Choose **New** to add another row; later creations reset the New form for
+   another entry. Select those saved rows when ready to assign their roles.
 4. **Streams and Epocs (S&E)** stays visible throughout the workflow. Select a
    saved **Recording row** above to open its assignment controls; otherwise the
    section shows the next step. Check the subject, site, and session
@@ -74,9 +75,11 @@ the environment-variable override.
 Each row has exactly one experimental signal in a completed configuration.
 Multiple rows may share a block; each block/subject/site/session combination
 must be unique. **New** reuses the block's latest saved subject, session, and
-precision, with Site ID blank. Creating a row keeps **New** selected and resets
-the form to those defaults, with no assignment group selected. Choose a saved
-**Recording row** explicitly to edit its 3S values or assign streams and epocs.
+precision, with Site ID blank. Creating the first saved row in a block selects
+it automatically in **Edit Existing**, making its assignment controls available
+immediately. Later creations keep **New** selected and reset the form to those
+defaults, with no assignment group selected. Select any other saved **Recording
+row** explicitly to edit its 3S values or assign streams and epocs.
 Above 3S, **Existing recordings in Block-001** lists the selected block's saved
 subject/site/session combinations and datetime precision. The heading uses the
 block folder name, such as `Block-001`, rather than the full path.
@@ -133,6 +136,12 @@ Use **Leave assignment group** for independent editing, or remove selected rows'
 group links in bulk. Their saved assignments are retained. Group names and links
 are restored from exported CSVs; older CSVs import without groups. Groups with no
 member rows remain available in the current session but are absent from CSVs.
+
+To delete a saved preset, expand **Delete group** under **Streams and Epocs
+(S&E)**, choose **Group to delete**, review its linked-recording count, and click
+**Confirm delete group**. Linked recordings become independent and retain all
+their saved assignments. Both linked and unused groups can be deleted, including
+in **New** mode, without a selected recording row, or before uploading metadata.
 
 ## Data stream inputs
 

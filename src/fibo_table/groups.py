@@ -111,6 +111,27 @@ def unlink_assignment_group(table: pd.DataFrame, row_ids: list[str]) -> pd.DataF
     return result
 
 
+def delete_assignment_group(
+    table: pd.DataFrame, groups: dict[str, dict], name: str
+) -> tuple[pd.DataFrame, dict[str, dict]]:
+    """Delete a preset and unlink its members, retaining all saved assignments.
+
+    Both linked and unused groups can be deleted without source metadata.
+    Other group definitions, recording rows, roles, and dtypes are preserved.
+    The supplied table and group definitions are left unchanged.
+    """
+    if name not in groups:
+        raise ValueError("The assignment group no longer exists.")
+    members = table.loc[table["assignment_group"] == name, "row_id"].tolist()
+    result = unlink_assignment_group(table, members)
+    definitions = {
+        group_name: settings
+        for group_name, settings in groups.items()
+        if group_name != name
+    }
+    return result, definitions
+
+
 def merge_grouped_assignments(
     table: pd.DataFrame,
     incoming: pd.DataFrame,
